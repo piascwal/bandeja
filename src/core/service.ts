@@ -52,6 +52,7 @@ export function placeService(jeu: Partie): void {
     s.intent = null;
     s.charge = 0;
     s.swing = 0;
+    s.plonge = 0;
   }
   Object.assign(jeu.balle, nouvelleBalle());
   jeu.balle.eqF = eq;

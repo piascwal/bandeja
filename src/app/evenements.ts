@@ -79,10 +79,12 @@ export function joueEvenements(
           if (ev.force > 1) {
             son.sol();
             fx.poussiere(sx, sy, 3);
+            fx.onde('sol', sx, sy, 6 + Math.min(10, ev.force * 0.7), '#dfe8ff', 0.35);
           }
         } else if (ev.surface === 'vitre') {
           son.vitre(Math.min(1, ev.force / 18));
           fx.etincelles(sx, sy, 6, '#dff4ff', 70);
+          fx.onde('vitre', sx, sy, 5 + Math.min(12, ev.force * 0.8), '#bfe6ff', 0.4);
           if (ev.force > 14) fx.secousse = Math.max(fx.secousse, 1.5);
         } else if (ev.surface === 'grille') {
           son.grille();
@@ -96,6 +98,8 @@ export function joueEvenements(
       case 'frappe': {
         const [sx, sy] = K.proj(ev.x, ev.y, HAUT_BULLE);
         const p = ev.puissance;
+        // le point de contact : la balle, à l'instant du coup
+        const [bx, by] = K.proj(jeu.balle.x, jeu.balle.y, jeu.balle.z);
         const couleurQ = COULEURS_QUALITE[ev.q] ?? C.blanc;
         superEnCours = ev.sv;
         if (ev.sv > 0) {
@@ -106,6 +110,8 @@ export function joueEvenements(
           fx.flash = 0.5;
           fx.etincelles(sx, sy - 4, 50, c, 150);
           fx.etincelles(sx, sy - 4, 20, '#ffffff', 100);
+          fx.onde('frappe', bx, by, 26, c, 0.35);
+          fx.choc(bx, by, 1, 0.12);
           fx.annonce(NOMS_SUPER[ev.sv] ?? 'SUPER !', 'SUPER COUP', c, 1.3);
           fx.bulle('SUPER !!', sx, sy - 10, c);
           if (ev.humain) vibre(90);
@@ -115,15 +121,20 @@ export function joueEvenements(
           son.smash();
           fx.secousse = (2 + 2 * p) * (0.4 + 0.12 * ev.q);
           fx.flash = 0.15 * p;
+          fx.onde('frappe', bx, by, 12 + 2 * ev.q, couleurQ, 0.28);
+          fx.choc(bx, by, 0.3 + 0.12 * ev.q, 0.03 + 0.01 * ev.q);
           fx.etincelles(sx, sy - 4, 10 + Math.round(10 * p), couleurQ);
           if (ev.humain) vibre(45);
         } else {
           son.frappe(p);
+          fx.onde('frappe', bx, by, 5 + 5 * p + (ev.q === 5 ? 4 : 0), couleurQ, 0.22);
+          if (ev.humain && ev.q === 5) fx.choc(bx, by, 0.35, 0.045);
           if (ev.humain) vibre(p > 0.8 ? 25 : 12);
         }
         // le nom du coup, de la couleur de sa qualité : rouge très médiocre, vert parfait
         const nom = ev.portres ? 'PAR 3 !!' : NOMS_COUPS[ev.coup];
-        fx.bulle(ev.q === 5 ? `${nom} !` : nom, sx, sy - 10, couleurQ);
+        const plonge = jeu.joueurs.some((j) => j.plonge > 0 && Math.hypot(j.x - ev.x, j.y - ev.y) < 1);
+        if (!plonge) fx.bulle(ev.q === 5 ? `${nom} !` : nom, sx, sy - 10, couleurQ, ev.humain && ev.q === 5);
         if (ev.q === 5) {
           son.parfait();
           fx.etincelles(sx, sy - 4, 14, COULEURS_QUALITE[5], 80);
@@ -154,6 +165,14 @@ export function joueEvenements(
         son.ovation(exploit(ev.raison) ? 1 : 0.45);
         fx.excite = exploit(ev.raison) ? 1 : 0.5;
         if (match && ev.gagnant === moi) vibre(30);
+        break;
+      }
+      case 'plongeon': {
+        const [sx, sy] = K.proj(ev.x, ev.y, 0);
+        son.glisse();
+        fx.poussiere(sx, sy, 14, '#cfe0ff');
+        fx.onde('sol', sx, sy, 16, '#ffffff', 0.35);
+        fx.bulle('PLONGEON !', sx, sy - 44, C.blanc);
         break;
       }
       case 'parade': {

@@ -48,6 +48,7 @@ export function appliqueInstantane(jeu: Partie, s: Instantane): void {
     p.charge = j.charge;
     p.pas = j.pas;
     p.saut = j.saut;
+    p.plonge = j.plonge;
     p.ex = j.ex;
     p.ey = j.ey;
   });

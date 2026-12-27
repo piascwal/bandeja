@@ -1,7 +1,7 @@
 import { clamp, gauss } from './aleatoire';
 import { lance } from './balle';
 import { ACCEL_ECHANGE, ACCEL_LIMITE, HAUT_MAX, HAUT_SMASH, LARG, MIL, PORTEE } from './constants';
-import { contreVitre, placementVitre, vitreBrute } from './contre-vitre';
+import { contreVitre, placementVitre } from './contre-vitre';
 import { typeDePor } from './por';
 import { GAIN_JAUGE, GAIN_VITRE, niveauDe, qualite, situationDe } from './qualite';
 import { lanceSuper, ouvreParade, type VarianteSuper } from './super-coup';
@@ -114,6 +114,8 @@ export interface OptionsCoup {
   charge?: number;
   /** variante du super coup (1 → 4) */
   super?: number;
+  /** la qualité ne dépasse pas ce score (0 → 1) : un sauvetage n'est jamais un beau coup */
+  plafond?: number;
   /** renvoi de vitre voulu par le joueur : dirigé si le coup est bien joué (vert), faussé s'il est moyen, brut s'il est raté */
   vitreLibre?: boolean;
 }
@@ -155,7 +157,9 @@ export function executeCoup(
   const situation = situationDe(b, s, precision, opts?.charge ?? p, jeu.posture[autre(eq)] === 'filet');
   if (libre) situation.vitre = placementVitre(b, s, mur);
   const brut = qualite(opts?.intention ?? type, situation).score;
-  const score = variante ? 1 : clamp(brut * (subi && !libre ? 0.75 : 1) * (prime ? 1.1 : 1), 0, 1);
+  const score = variante
+    ? 1
+    : clamp(brut * (subi && !libre ? 0.75 : 1) * (prime ? 1.1 : 1), 0, opts?.plafond ?? 1);
   const niveau = variante ? 5 : niveauDe(score);
   p = variante ? 1 : Math.min(p, P_MAX) * (0.55 + 0.45 * score);
   const rng = jeu.rng;
@@ -163,14 +167,18 @@ export function executeCoup(
   // la pose de smash n'est que pour les coups aériens : FRAPPE sur une balle haute reste un coup normal
   const haut = b.z > HAUT_SMASH && (type === 'smash' || type === 'bandeja' || type === 'vibora');
   // rebond voulu contre sa propre vitre (du fond ou de côté) : sinon coup direct
+  const accel = accelerationEchange(jeu.echange);
   if (mur) {
     const cote = mur === 'fond' ? 'vitre' : 'cote';
     if (libre) {
-      // le joueur a choisi sa vitre : elle part chez l'adversaire, à peine faussée si le coup est médiocre ; brute seulement si aucun élan n'existe
-      if (!contreVitre(b, eq, ty, mur, rng, niveau >= 3 ? 0 : niveau === 2 ? 0.06 : 0.14))
-        vitreBrute(b, eq, mur, rng);
-      type = cote;
-    } else if (contreVitre(b, eq, ty, mur, rng)) type = cote;
+      // le joueur a choisi sa vitre : elle part chez l'adversaire, à peine faussée si le coup est médiocre. Aucun élan
+      // possible (souvent un joueur qui reculait juste pour aller chercher la balle) : un lob de défense, pas un point donné
+      if (contreVitre(b, eq, ty, mur, rng, niveau >= 3 ? 0 : niveau === 2 ? 0.06 : 0.14, accel)) type = cote;
+      else {
+        type = 'lobe';
+        tx = xProf(autre(eq), PROF.lobe!);
+      }
+    } else if (contreVitre(b, eq, ty, mur, rng, 0, accel)) type = cote;
     else if (type === 'vitre') {
       type = 'lobe';
       tx = xProf(autre(eq), PROF.lobe!);
@@ -226,7 +234,7 @@ export function executeCoup(
     b.portres = false;
   }
   // la trajectoire est celle d'une balle normale ; seule la vitesse à laquelle elle la parcourt grandit avec l'échange
-  b.accel = variante ? 1 : accelerationEchange(jeu.echange);
+  b.accel = variante ? 1 : accel;
   b.eqF = eq;
   b.camp = autre(eq);
   b.sol = 0;

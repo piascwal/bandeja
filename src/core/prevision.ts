@@ -73,7 +73,8 @@ export function meilleurPoint(
 ): (PointPredit & { score: number }) | null {
   const reac = s.humain ? 0.05 : s.niv.reac;
   const v = VMAX * (s.humain ? BONUS_HUMAIN : s.niv.vit);
-  const attente = Math.max(0, reac - jeu.tFrappe);
+  // un joueur à terre doit d'abord se relever
+  const attente = Math.max(0, reac - jeu.tFrappe) + s.plonge;
   let best: (PointPredit & { score: number }) | null = null;
   let secours: (PointPredit & { score: number; marge: number }) | null = null;
   for (const q of P.pts) {

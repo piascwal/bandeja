@@ -1,92 +1,14 @@
+import { DUREE_PLONGEON } from '@core/plongeon';
 import { codeScene } from '@core/regles';
-import type { Bouton, Coup, Effet, Equipe, Partie, Phase, PoseCoup, TypeService } from '@core/types';
+import type { Equipe, Partie } from '@core/types';
 import { Ecrivain, Lecteur } from './binaire';
+import type { Instantane, JoueurInstantane } from './instantane-types';
 import { BOUTONS, COUPS, EFFETS, indice, PHASES, POSES_COUP, SERVICES, VERSION_PROTOCOLE } from './protocole';
 
-/** Ce que l'hôte envoie de chaque joueur de la piste : tout ce que l'écran d'un invité dessine. */
-export interface JoueurInstantane {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  /** 1 au moment du coup, redescend à 0 */
-  swing: number;
-  haut: boolean;
-  poseCoup: PoseCoup;
-  /** temps restant tourné vers sa vitre après un rebond voulu (s) */
-  tourne: number;
-  faceCoup: 1 | -1;
-  /** coup armé par un humain (bouton), avec sa charge de puissance */
-  intent: Bouton | null;
-  charge: number;
-  /** distance parcourue, pour l'animation des pas */
-  pas: number;
-  /** direction voulue, repère de la piste */
-  ex: number;
-  ey: number;
-  /** hauteur du saut (m) */
-  saut: number;
-}
+export type { BalleInstantane, Instantane, JoueurInstantane } from './instantane-types';
 
-export interface BalleInstantane {
-  x: number;
-  y: number;
-  z: number;
-  vx: number;
-  vy: number;
-  vz: number;
-  spin: Effet;
-  spinDir: number;
-  roule: boolean;
-  dehors: boolean;
-  portres: boolean;
-  /** variante du super coup en vol (0 : aucun) */
-  super: number;
-  /** rebond vif en attente (0 → 1,25) */
-  vif: number;
-  /** facteur de vitesse de l'échange (1 → 40) */
-  accel: number;
-  service: boolean;
-  filet: boolean;
-  mur: boolean;
-  eqF: Equipe;
-  camp: Equipe;
-  sol: number;
-  coup: Coup | null;
-}
-
-/** L'état de la partie à un instant : de quoi redessiner l'écran, rien de plus. */
-export interface Instantane {
-  /** numéro d'ordre (16 bits, tourne en boucle) */
-  seq: number;
-  /** temps de simulation (s) */
-  t: number;
-  phase: Phase;
-  gagnant: Equipe;
-  /** `id` du serveur */
-  serveur: number;
-  pret: boolean;
-  faute: number;
-  rejoue: boolean;
-  /** coups de l'échange en cours */
-  echange: number;
-  /** scène du point (voir `dureePoint`) : 0 aucune, 1 ralenti, 2 fin de super coup puis ralenti */
-  scene: number;
-  /** jauges de smash des deux équipes (0 → 1) */
-  smash: [number, number];
-  /** parade d'un super coup en cours : le camp qui la tente et la phase du curseur (s) */
-  parade: { eq: Equipe; t: number } | null;
-  pts: [number, number];
-  jeux: [number, number];
-  nJeu: number;
-  jauge: { type: TypeService; t: number } | null;
-  joueurs: JoueurInstantane[];
-  balle: BalleInstantane;
-  stats: { gagnants: [number, number]; portres: [number, number]; fautes: [number, number]; vitres: number };
-}
-
-/** Taille fixe : 7 (en-tête) + 10 (score) + 5 (jauge) + 4 x 28 (joueurs) + 33 (balle) + 7 (stats). */
-export const TAILLE_INSTANTANE = 180;
+/** Taille fixe : 7 (en-tête) + 10 (score) + 5 (jauge) + 4 x 29 (joueurs) + 33 (balle) + 7 (stats). */
+export const TAILLE_INSTANTANE = 184;
 const TOURNE_MAX = 0.5;
 const POS_MAX = 100;
 const VIT_MAX = 200;
@@ -127,6 +49,7 @@ export function instantaneDe(jeu: Partie, seq: number): Instantane {
       ex: s.ex,
       ey: s.ey,
       saut: s.saut,
+      plonge: s.plonge,
     })),
     balle: {
       x: b.x,
@@ -179,7 +102,8 @@ export function encodeInstantane(s: Instantane): ArrayBuffer {
       .f32(j.pas)
       .i8(j.ex * 100)
       .i8(j.ey * 100)
-      .u8(j.saut * 50);
+      .u8(j.saut * 50)
+      .u8(j.plonge * 200);
   }
   const b = s.balle;
   w.f32(b.x).f32(b.y).f32(b.z).f32(b.vx).f32(b.vy).f32(b.vz);
@@ -244,6 +168,7 @@ export function decodeInstantane(buf: ArrayBuffer): Instantane | null {
       const ex = r.i8() / 100;
       const ey = r.i8() / 100;
       const saut = Math.min(5, r.u8() / 50);
+      const plonge = Math.min(DUREE_PLONGEON, r.u8() / 200);
       return {
         x,
         y,
@@ -260,6 +185,7 @@ export function decodeInstantane(buf: ArrayBuffer): Instantane | null {
         ex,
         ey,
         saut,
+        plonge,
       };
     });
     const bx = r.f32(POS_MAX);

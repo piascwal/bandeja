@@ -1,8 +1,9 @@
 import { dessineCommandes } from '@render/commandes';
 import { dessineFinale } from '@render/finale-vue';
 import { dessineParade } from '@render/parade-vue';
-import { dessineEchange } from '@render/hud-echange';
-import { dessineBanniere, dessineJauge, dessineTableau } from '@render/hud';
+import { dessineBanniere } from '@render/banniere';
+import { dessineJauge } from '@render/jauge-service';
+import { dessineTableau } from '@render/tableau';
 import { dessineChoix } from '@render/lan-choix';
 import { dessineLigne } from '@render/ligne-accueil';
 import { dessinePings } from '@render/hud-ping';
@@ -19,6 +20,9 @@ import { dessineScene } from '@render/scene';
 import type { BandejaApp } from './app';
 import { saisitPseudo } from './pseudo';
 import { construitPings, construitVueListe, construitVueSalon } from './vues-lan';
+
+/** Agrandissement maximal de l'image sur un gros impact. */
+const ZOOM_IMPACT = 0.07;
 
 const secousseAleatoire = (s: number) => (s > 0.2 ? Math.round((Math.random() * 2 - 1) * s) : 0);
 
@@ -51,9 +55,10 @@ export function rendu(app: BandejaApp, t: number): void {
   g.setTransform(E, 0, 0, E, sx * E, sy * E);
   const rejeu = app.ralenti.actif && ecranUI === 'jeu';
   // le coup de caméra de la fin d'un super coup : zoom sur l'impact
-  const zoom = rejeu ? 1 : effets.finale.zoom;
+  const punch = rejeu || app.pref.secoussesReduites ? 0 : effets.coupCamera.k;
+  const zoom = rejeu ? 1 : effets.finale.zoom !== 1 ? effets.finale.zoom : 1 + ZOOM_IMPACT * punch * punch;
   if (zoom !== 1) {
-    const { x, y } = effets.finale;
+    const { x, y } = effets.finale.zoom !== 1 ? effets.finale : effets.coupCamera;
     g.translate(x, y);
     g.scale(zoom, zoom);
     g.translate(-x, -y);
@@ -62,6 +67,7 @@ export function rendu(app: BandejaApp, t: number): void {
     jeu: rejeu ? app.ralenti.jeu : jeu,
     decor: app.decor,
     sprites: app.sprites,
+    planches: app.planches,
     effets: rejeu ? app.ralenti.effets : effets,
     vueJoueurs: rejeu ? app.ralenti.vue : app.vueJoueurs,
     enMatch: !horsMatch && !rejeu,
@@ -69,8 +75,7 @@ export function rendu(app: BandejaApp, t: number): void {
   });
   g.setTransform(E, 0, 0, E, 0, 0);
   if (!horsMatch && !effets.finale.actif) {
-    dessineTableau(v, jeu, ecranUI === 'jeu');
-    dessineEchange(v, jeu);
+    dessineTableau(v, jeu, app.hud, ecranUI === 'jeu');
   }
   if (effets.banniere && !horsMatch && !rejeu) dessineBanniere(v, effets.banniere);
 
@@ -142,6 +147,7 @@ export function rendu(app: BandejaApp, t: number): void {
       v,
       app.boutons,
       () => app.pause(false),
+      app.lan.actif ? null : () => app.ouvreReglages(true),
       () => (app.lan.actif ? app.lan.quitte() : app.retourMenu()),
     );
   } else {
@@ -175,6 +181,7 @@ export function rendu(app: BandejaApp, t: number): void {
   if (attente) dessineAttente(v, app.boutons, attente, t);
   if (!rejeu && ecranUI === 'jeu')
     dessineFinale(v, effets.finale, app.boutons, () => app.passeRalenti(), app.passe.touche);
+  app.transition.dessine(v);
   if (effets.flash > 0) {
     g.fillStyle = `rgba(255,255,255,${effets.flash * 0.5})`;
     g.fillRect(0, 0, W, H);

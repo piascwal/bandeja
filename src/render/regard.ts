@@ -1,11 +1,23 @@
 import type { Joueur, Partie } from '@core/types';
+import { retientGeste } from './animation-planche';
+import type { NomAnim } from './planches';
 
 interface Visuel {
   /** où regarde le joueur à l'écran (+1 : à droite) */
   regard: number;
   /** pose de course affichée (avec hystérésis, pour ne pas clignoter) */
   court: boolean;
+  /** le côté armé (coup droit ou revers) : le geste part de là, même quand la balle est déjà repartie */
+  cote: 'droit' | 'revers';
+  /** l'animation du coup en cours (personnages à planches), et le geste à l'image précédente */
+  anim: NomAnim | null;
+  swing: number;
+  /** demi-tour en cours : 0 (de profil fermé) → 1 (ouvert) */
+  ouvert: number;
 }
+
+/** Durée d'un demi-tour à l'écran (s de jeu). */
+const DEMI_TOUR = 0.09;
 
 /**
  * État purement visuel des joueurs, propre à chaque écran : le regard et la
@@ -14,6 +26,10 @@ interface Visuel {
  */
 export class VueJoueurs {
   private readonly etats = new Map<number, Visuel>();
+  private temps = 0;
+  /** instant (`temps` de la partie) où le point s'est terminé */
+  debutPoint = 0;
+  private fini = false;
 
   /** `miroir` : x = 0 est à droite de l'écran (cas de l'équipe 0). */
   constructor(public miroir = true) {}
@@ -26,7 +42,7 @@ export class VueJoueurs {
   etat(s: Joueur): Visuel {
     let e = this.etats.get(s.id);
     if (!e) {
-      e = { regard: this.sens * s.face, court: false };
+      e = { regard: this.sens * s.face, court: false, cote: 'droit', anim: null, swing: 0, ouvert: 1 };
       this.etats.set(s.id, e);
     }
     return e;
@@ -37,6 +53,24 @@ export class VueJoueurs {
     return this.etat(s).regard || this.sens * s.face;
   }
 
+  /** Largeur du dessin pendant un demi-tour (1 : normal). */
+  ouverture(s: Joueur): number {
+    return 0.35 + 0.65 * this.etat(s).ouvert;
+  }
+
+  /** Il court : seulement pour un vrai déplacement rapide, avec hystérésis pour ne pas clignoter. */
+  court(s: Joueur): boolean {
+    const v = Math.hypot(s.vx, s.vy);
+    const e = this.etat(s);
+    if (e.court ? v < 1.8 : v > 2.8) e.court = !e.court;
+    return e.court;
+  }
+
+  /** +1 s'il court vers là où il regarde, -1 s'il recule. */
+  versAvant(s: Joueur): number {
+    return Math.abs(s.vx) < 0.5 ? 0 : Math.sign(this.sens * s.vx * this.regard(s));
+  }
+
   /**
    * Pendant l'échange, c'est la balle qui décide, sauf quand elle est au-dessus
    * de lui ou juste derrière : la pose de smash la couvre, inutile de se
@@ -45,6 +79,11 @@ export class VueJoueurs {
   maj(jeu: Partie, s: Joueur): void {
     const e = this.etat(s);
     const b = jeu.balle;
+    if (s.plonge > 0) {
+      // il plonge la tête la première
+      if (Math.abs(s.vx) > 0.5) e.regard = Math.sign(this.sens * s.vx);
+      return;
+    }
     if (s.tourne > 0) {
       e.regard = this.sens * s.faceCoup; // rebond voulu contre sa vitre
       return;
@@ -68,6 +107,18 @@ export class VueJoueurs {
   }
 
   majTous(jeu: Partie): void {
-    for (const s of jeu.joueurs) this.maj(jeu, s);
+    const dt = Math.max(0, Math.min(0.05, jeu.temps - this.temps));
+    this.temps = jeu.temps;
+    const fini = jeu.phase === 'point' || jeu.phase === 'fin';
+    if (fini && !this.fini) this.debutPoint = jeu.temps;
+    this.fini = fini;
+    for (const s of jeu.joueurs) {
+      const avant = this.regard(s);
+      this.maj(jeu, s);
+      retientGeste(jeu, s, this);
+      const e = this.etat(s);
+      if (this.regard(s) !== avant) e.ouvert = 0;
+      else e.ouvert = Math.min(1, e.ouvert + dt / DEMI_TOUR);
+    }
   }
 }

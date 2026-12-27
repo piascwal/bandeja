@@ -24,6 +24,9 @@ export interface OptionsBoutons {
   service: boolean;
 }
 
+/** FRAPPE, le bouton qu'on touche sans cesse, est un peu plus grand que les autres. */
+export const R_FRAPPE = 16;
+
 /** La disposition qui convient à cette partie, pour cet écran. */
 export const optionsBoutons = (jeu: Partie): OptionsBoutons => ({
   change: changePossible(jeu),
@@ -39,12 +42,12 @@ export const optionsBoutons = (jeu: Partie): OptionsBoutons => ({
  */
 export function zonesBoutons(W: number, H: number, o: OptionsBoutons): Partial<Record<ToucheEcran, Rond>> {
   const r = 13;
-  const d = 28;
-  const droite = W - 30;
+  const d = 30;
+  const droite = W - 26;
   const gauche = droite - d;
-  const bas = H - 32;
+  const bas = H - 26;
   const case_ = (x: number, rang: number): Rond => ({ x, y: bas - rang * d, r });
-  const z: Partial<Record<ToucheEcran, Rond>> = { plat: case_(droite, 0) };
+  const z: Partial<Record<ToucheEcran, Rond>> = { plat: { ...case_(droite, 0), r: R_FRAPPE } };
   if (o.change) z.change = case_(gauche, 0);
   if (o.service) {
     z.amorti = case_(droite, 1);
@@ -56,7 +59,7 @@ export function zonesBoutons(W: number, H: number, o: OptionsBoutons): Partial<R
   return z;
 }
 
-export const zonePause = (W: number) => ({ x: W - 22, y: 4, w: 16, h: 14 });
+export const zonePause = (W: number) => ({ x: W - 26, y: 4, w: 19, h: 15 });
 
 /** Le bouton le plus proche de l'appui : pas besoin de viser juste. */
 export function boutonProche(

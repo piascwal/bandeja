@@ -6,6 +6,7 @@ import {
   LARG,
   LONG,
   MIL,
+  RALENTI_COUPS,
   RALENTI_ECHANGE,
   SCENE_MARGE_S,
   SERV,
@@ -120,13 +121,23 @@ export function termineScene(jeu: Partie): void {
     jeu.tPhase = Math.max(jeu.tPhase, dureeMaxPoint(jeu) + 1e-6);
 }
 
+/**
+ * Mérite-t-il un ralenti ? Rejouer chaque point faisait attendre plus que jouer : on garde les longs échanges, les
+ * balles sorties de la piste et la balle de match, pourvu qu'il y ait eu un échange à revoir.
+ */
+export function beauPoint(jeu: Partie, eq: Equipe, raison: string): boolean {
+  if (jeu.mode !== 'match' || jeu.tPhase < RALENTI_ECHANGE) return false;
+  const decisif = jeu.pts[eq] === 3 && jeu.jeux[eq] === jeu.jeuxCible - 1;
+  return decisif || raison.startsWith('POR ') || jeu.echange >= RALENTI_COUPS;
+}
+
 export function gagne(jeu: Partie, eq: Equipe, raison: string): void {
   if (jeu.phase !== 'jeu') return;
-  // un échange assez long sera rejoué au ralenti : l'annonce du point dure plus
+  // un beau point sera rejoué au ralenti : l'annonce dure plus
   jeu.dureePoint =
     jeu.mode === 'match' && jeu.balle.super > 0
       ? DUREE_POINT_SUPER
-      : jeu.mode === 'match' && jeu.tPhase >= RALENTI_ECHANGE
+      : beauPoint(jeu, eq, raison)
         ? DUREE_POINT_RALENTI
         : DUREE_POINT;
   jeu.phase = 'point';

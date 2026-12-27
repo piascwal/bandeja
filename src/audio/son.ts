@@ -46,6 +46,11 @@ export class MoteurSon {
     src.start();
   }
 
+  /** L'app passe à l'arrière-plan : tout se tait. Le son revient au premier geste (voir `init`). */
+  tais(): void {
+    void this.ac?.suspend();
+  }
+
   active(oui: boolean): void {
     this.actif = oui;
     if (this.sortie) this.sortie.gain.value = oui ? 0.7 : 0;
@@ -136,6 +141,12 @@ export class MoteurSon {
     this.smash();
     this.ton(180 + variante * 70, 0.55, 'sawtooth', 0.14, 1800);
     this.souffle(0.5, 'highpass', 2500, 1, 0.45, 0.05);
+  }
+
+  /** Un plongeon : le souffle de l'élan, puis le frottement sur le gazon. */
+  glisse(): void {
+    this.souffle(0.18, 'bandpass', 900, 0.8, 0.4);
+    this.souffle(0.4, 'lowpass', 700, 0.7, 0.45, 0.14);
   }
 
   sol(): void {

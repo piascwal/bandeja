@@ -1,7 +1,7 @@
 import { clamp } from '@core/aleatoire';
 import { LARG, LONG, MIL, SERV } from '@core/constants';
+import { construitFoule } from './decor-foule';
 import { construitDevant, construitMurs } from './decor-murs';
-import { EQUIPES, PEAUX } from './palette';
 import { hex, pose } from './pixels';
 import { canvas } from './primitives';
 import type { Projection } from './projection';
@@ -28,63 +28,6 @@ export function construitDecor(K: Projection, W: number, H: number): Decor {
     murs: construitMurs(K, W, H),
     devant: construitDevant(K, W, H),
   };
-}
-
-function construitFoule(K: Projection, W: number, H: number): [HTMLCanvasElement, HTMLCanvasElement] {
-  const couleurs = [
-    EQUIPES[0].maillot,
-    EQUIPES[0].fonce,
-    EQUIPES[1].maillot,
-    EQUIPES[1].fonce,
-    '#e8e8f0',
-    '#f2c14e',
-    '#5b6b8c',
-    '#3b3f5c',
-  ];
-  const hasard = <T>(t: readonly T[]): T => t[Math.floor(Math.random() * t.length)]!;
-  const gens: { x: number; y: number; c: string; p: string; s: number }[] = [];
-  for (let y = 1; y < K.yF + 4; y += 5) {
-    for (let x = 1 + ((y / 5) & 1) * 2; x < W; x += 4) {
-      if (Math.random() < 0.14) continue;
-      gens.push({
-        x: x + Math.floor(Math.random() * 2) - 1,
-        y,
-        c: hasard(couleurs),
-        p: hasard(PEAUX),
-        s: Math.random(),
-      });
-    }
-  }
-  const images = [0, 1].map((f) => {
-    const [c, x] = canvas(W, H);
-    x.fillStyle = '#0d1126';
-    x.fillRect(0, 0, W, H);
-    x.fillStyle = '#141a36';
-    for (let y = 0; y < H; y += 5) x.fillRect(0, y + 4, W, 1);
-    for (const p of gens) {
-      const saute = f === 1 && p.s > 0.35 ? -1 : 0;
-      x.fillStyle = p.c;
-      x.fillRect(p.x, p.y + 2 + saute, 3, 3);
-      x.fillStyle = p.p;
-      x.fillRect(p.x + 1, p.y + saute, 2, 2);
-      if (f === 1 && p.s > 0.8) {
-        // les bras levés
-        x.fillRect(p.x - 1, p.y - 1 + saute, 1, 2);
-        x.fillRect(p.x + 3, p.y - 1 + saute, 1, 2);
-      }
-    }
-    x.fillStyle = 'rgba(6,8,22,0.45)';
-    x.fillRect(0, 0, W, H);
-    // projecteurs
-    for (const lx of [0.12, 0.38, 0.62, 0.88]) {
-      x.fillStyle = '#3a4160';
-      x.fillRect(Math.round(W * lx) - 4, 3, 9, 3);
-      x.fillStyle = '#fff6d0';
-      x.fillRect(Math.round(W * lx) - 3, 4, 7, 1);
-    }
-    return c;
-  });
-  return [images[0]!, images[1]!];
 }
 
 /** Le sol : gazon bleu éclairé par les projecteurs, lignes blanches, et le sol de la salle autour. */
@@ -120,6 +63,8 @@ function construitTerrain(K: Projection, W: number, H: number): HTMLCanvasElemen
         0.55 +
         0.25 * Math.exp(-((mx - 5) ** 2 + (my - 4) ** 2) / 30) +
         0.25 * Math.exp(-((mx - 15) ** 2 + (my - 4) ** 2) / 30);
+      // les carrés de service, un ton plus clairs : la piste se lit d'un coup d'œil
+      if (Math.abs(mx - MIL) < SERV) l += 0.1;
       l -= 0.3 * Math.max(0, 1 - Math.min(mx, LONG - mx, my) / 0.7);
       const hsh = Math.sin(sx * 12.9898 + sy * 78.233) * 43758.5453;
       l += (hsh - Math.floor(hsh) - 0.5) * 0.14;

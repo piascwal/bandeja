@@ -45,8 +45,12 @@ describe('les boutons', () => {
   it('FRAPPE dans le coin, CHANGE à sa gauche, LOBE au-dessus, AMORTI au-dessus de CHANGE', () => {
     const solo = zonesBoutons(400, 200, { change: true, service: false });
     expect(Object.keys(solo).sort()).toEqual(['amorti', 'change', 'lobe', 'plat', 'smash']);
-    for (const r of Object.values(solo)) expect(r!.r).toBeLessThanOrEqual(13);
     const { plat, change, lobe, amorti, smash } = solo;
+    for (const r of [change, lobe, amorti, smash]) expect(r!.r).toBeLessThanOrEqual(13);
+    // FRAPPE, sans cesse touché, est le plus grand, sans mordre sur ses voisins
+    expect(plat!.r).toBeGreaterThan(13);
+    expect(plat!.y - lobe!.y).toBeGreaterThan(plat!.r + lobe!.r);
+    expect(plat!.x - change!.x).toBeGreaterThan(plat!.r + change!.r);
     expect(change!.y).toBe(plat!.y);
     expect(change!.x).toBeLessThan(plat!.x);
     expect(lobe!.x).toBe(plat!.x);

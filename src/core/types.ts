@@ -79,6 +79,8 @@ export interface Joueur {
   cd: number;
   /** hauteur du saut (m) : le joueur décolle pour atteindre une balle haute (super coup) */
   saut: number;
+  /** temps restant au sol après un plongeon (s) ; 0 : debout */
+  plonge: number;
   /** distance parcourue, pour l'animation des pas */
   pas: number;
   /** sens de l'attaque à l'écran */
@@ -187,6 +189,8 @@ export type Evenement =
     }
   | { type: 'service'; service: TypeService; jauge: number; humain: boolean; x: number; y: number }
   | { type: 'jaugeLancee' }
+  /** un joueur se jette sur une balle hors de portée */
+  | { type: 'plongeon'; x: number; y: number }
   | { type: 'parade'; ok: boolean }
   | { type: 'point'; gagnant: Equipe; raison: string }
   | { type: 'faute'; raison: string }

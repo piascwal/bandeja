@@ -3,6 +3,7 @@ import { HAUT_SMASH, LARG, MIL } from './constants';
 import { lanceApproche, peutApprocher } from './approche';
 import { executeCoup, frappable, PROF } from './coups';
 import { murVise } from './contre-vitre';
+import { lancePlongeon, peutPlonger } from './plongeon';
 import { jaugeVal, servir } from './service';
 import { arreteParade, varianteSuper } from './super-coup';
 import { partenaire } from './joueurs';
@@ -24,6 +25,8 @@ const MEMOIRE_VISEE = 0.4;
 const SEUIL_VISEE = 0.3;
 /** Distance (m) à la balle à partir de laquelle le coup est jugé « bien placé ». */
 const DISTANCE_IDEALE = 0.6;
+/** Qualité maximale d'un coup joué en plongeant (0 → 1) : la balle est remise en jeu, sans plus. */
+const SAUVETAGE = 0.5;
 /** Distance de contact de référence pour juger le timing (m). */
 const PORTEE_CONTACT = 1.15;
 
@@ -92,6 +95,16 @@ export function appliqueCommande(jeu: Partie, s: Joueur, cmd: Commande, dt: numb
       s.intent = null;
       s.charge = 0;
     }
+  }
+  // à terre : le bras tendu renvoie la balle dès qu'elle est touchée
+  if (s.plonge > 0) {
+    if (s.intent && frappable(jeu, s, BONUS_PORTEE)) coupPlonge(jeu, s);
+    return;
+  }
+  // la balle va mourir hors de portée : il se jette dessus
+  if (s.intent && peutPlonger(jeu, s)) {
+    lancePlongeon(jeu, s);
+    return;
   }
   if (s.intent && frappable(jeu, s, BONUS_PORTEE)) {
     const b = jeu.balle;
@@ -171,6 +184,12 @@ export function cibleCoup(s: Joueur, type: Coup): { tx: number; ty: number } {
   else ty = clamp(LARG - s.y, 1.4, 8.6);
   if (type === 'vibora') ty = Math.abs(v.y) > 0.25 ? (v.y > 0 ? 8.9 : 1.1) : ty < 5 ? 1.1 : 8.9;
   return { tx: xProf(autre(s.eq), m), ty: clamp(ty, 0.3, LARG - 0.3) };
+}
+
+/** Un sauvetage : un lob de fortune, dans la direction visée, jamais un beau coup (mais la balle est encore en jeu). */
+function coupPlonge(jeu: Partie, s: Joueur): void {
+  const { tx, ty } = cibleCoup(s, 'lobe');
+  executeCoup(jeu, s, 'lobe', 0.4, tx, ty, null, { precision: 0, charge: 0, plafond: SAUVETAGE });
 }
 
 function coupHumain(jeu: Partie, s: Joueur): void {
