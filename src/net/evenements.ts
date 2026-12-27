@@ -84,6 +84,9 @@ export function lisEvenement(o: unknown): Evenement | null {
       };
     case 'jaugeLancee':
       return { type: 'jaugeLancee' };
+    case 'plongeon':
+      if (!nombre(e.x, -100, 100) || !nombre(e.y, -100, 100)) return null;
+      return { type: 'plongeon', x: e.x, y: e.y };
     case 'parade':
       return typeof e.ok === 'boolean' ? { type: 'parade', ok: e.ok } : null;
     case 'point':

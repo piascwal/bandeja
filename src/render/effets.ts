@@ -1,6 +1,7 @@
 import { C, EQUIPES } from './palette';
 import type { Equipe } from '@core/types';
 import { FinaleSuper, minutage } from './finale-super';
+import type { Onde } from './impacts';
 
 interface Particule {
   x: number;
@@ -20,7 +21,11 @@ interface Bulle {
   y: number;
   c: string;
   vie: number;
+  /** un coup parfait : le nom apparaît en grand */
+  fort: boolean;
 }
+
+export const DUREE_BULLE = 1.1;
 
 /** Un cratère laissé sur le terrain par un super coup. */
 export interface Decal {
@@ -55,6 +60,11 @@ const MAX_PARTICULES = 500;
 export class Effets {
   particules: Particule[] = [];
   bulles: Bulle[] = [];
+  ondes: Onde[] = [];
+  /** coup de caméra vers un impact (0 → 1), qui retombe vite */
+  readonly coupCamera = { x: 0, y: 0, k: 0 };
+  /** arrêt sur image demandé par un gros impact (s) */
+  gel = 0;
   secousse = 0;
   flash = 0;
   banniere: Banniere | null = null;
@@ -68,6 +78,9 @@ export class Effets {
   vide(): void {
     this.particules = [];
     this.bulles = [];
+    this.ondes = [];
+    this.gel = 0;
+    this.coupCamera.k = 0;
     this.banniere = null;
     this.decals = [];
     this.bandeau = null;
@@ -144,8 +157,20 @@ export class Effets {
     }
   }
 
-  bulle(txt: string, x: number, y: number, c: string): void {
-    this.bulles.push({ txt, x, y, c, vie: 1.1 });
+  onde(genre: Onde['genre'], x: number, y: number, r: number, c: string, duree = 0.3): void {
+    this.ondes.push({ genre, x, y, r, c, age: 0, duree });
+  }
+
+  /** Un gros impact : l'image se fige un instant et la caméra s'en approche. */
+  choc(x: number, y: number, k: number, gel: number): void {
+    Object.assign(this.coupCamera, { x, y, k: Math.max(k, this.coupCamera.k) });
+    this.gel = Math.max(this.gel, gel);
+  }
+
+  bulle(txt: string, x: number, y: number, c: string, fort = false): void {
+    // une nouvelle annonce au même endroit remplace l'ancienne : jamais deux textes l'un sur l'autre
+    this.bulles = this.bulles.filter((b) => Math.abs(b.x - x) > 60 || Math.abs(b.y - y) > 24);
+    this.bulles.push({ txt, x, y, c, vie: DUREE_BULLE, fort });
   }
 
   annonce(txt: string, sous: string | null, c: string, duree = 1.6): void {
@@ -169,6 +194,9 @@ export class Effets {
       b.y -= 14 * dt;
     }
     this.bulles = this.bulles.filter((b) => b.vie > 0);
+    for (const o of this.ondes) o.age += dt;
+    this.ondes = this.ondes.filter((o) => o.age < o.duree);
+    this.coupCamera.k = Math.max(0, this.coupCamera.k - dt * 4.5);
     this.secousse = Math.max(0, this.secousse - dt * 14);
     this.flash = Math.max(0, this.flash - dt * 2.5);
     if (this.banniere) {

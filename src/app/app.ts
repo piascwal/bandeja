@@ -7,7 +7,9 @@ import { Entrees, type PointLogique } from '@input/entrees';
 import type { OngletCommandes } from '@render/commandes-aide';
 import { construitDecor, type Decor } from '@render/decor';
 import { Effets } from '@render/effets';
+import { MemoireHud } from '@render/hud-memoire';
 import { C } from '@render/palette';
+import { chargePlanches, type Planche } from '@render/planches';
 import { Projection } from '@render/projection';
 import { VueJoueurs } from '@render/regard';
 import { chargeSprites, type SpritesEquipe } from '@render/sprites';
@@ -22,6 +24,7 @@ import { codeDuLien } from '@piascwal/lan-kit';
 import { PasseScene } from './passe-scene';
 import { Ralenti } from './ralenti';
 import { rendu } from './rendu';
+import { Transition } from '@render/transition';
 
 export type EcranUI =
   | 'menu'
@@ -46,6 +49,8 @@ export class BandejaApp {
   readonly K = new Projection();
   readonly effets = new Effets();
   readonly vueJoueurs = new VueJoueurs();
+  /** ce que le tableau des scores anime (points qui changent, jauge qui monte) */
+  readonly hud = new MemoireHud();
   readonly pref: Preferences = chargePreferences();
   readonly son = new MoteurSon(this.pref.son);
   readonly entrees: Entrees;
@@ -62,6 +67,7 @@ export class BandejaApp {
   portrait = false;
   decor: Decor | null = null;
   sprites: [SpritesEquipe, SpritesEquipe] | null = null;
+  planches: (Planche | null)[] = [];
   jeu: Partie;
   ecranUI: EcranUI = 'menu';
   /** onglet de l'aide des commandes dans les réglages */
@@ -80,6 +86,9 @@ export class BandejaApp {
   private jaugePleine: [boolean, boolean] = [false, false];
   private cumul = 0;
   private ralentiAvant = false;
+  /** les réglages ont été ouverts depuis la pause d'un match */
+  reglagesEnPause = false;
+  readonly transition = new Transition();
   readonly passe = new PasseScene();
 
   constructor(readonly ecran: HTMLCanvasElement) {
@@ -102,7 +111,8 @@ export class BandejaApp {
       pause: () => this.pause(true),
       basculePause: () => {
         if (this.ecranUI === 'commandes') this.ecranUI = 'reglages';
-        else if (this.ecranUI === 'reglages' || this.ecranUI === 'multi-choix') this.ecranUI = 'menu';
+        else if (this.ecranUI === 'reglages') this.ouvreReglages(false);
+        else if (this.ecranUI === 'multi-choix') this.ecranUI = 'menu';
         else if (this.ecranUI === 'ligne') this.lan.ligne.retour();
         else if (this.ecranUI === 'lan-liste' || this.ecranUI === 'lan-salon') this.lan.quitte();
         else if (this.ecranUI === 'jeu' || this.ecranUI === 'pause') this.pause(this.ecranUI === 'jeu');
@@ -118,11 +128,14 @@ export class BandejaApp {
 
   /** Charge les dessins, cale l'écran et lance la boucle. */
   async demarre(): Promise<void> {
-    this.sprites = await chargeSprites(import.meta.env.BASE_URL);
+    const base = import.meta.env.BASE_URL;
+    [this.sprites, this.planches] = await Promise.all([chargeSprites(base), chargePlanches(base)]);
     window.addEventListener('resize', () => this.dispose());
     window.addEventListener('orientationchange', () => setTimeout(() => this.dispose(), 120));
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && this.ecranUI === 'jeu') this.pause(true);
+      if (!document.hidden) return;
+      this.son.tais();
+      if (this.ecranUI === 'jeu') this.pause(true);
     });
     this.dispose();
     this.ouvreInvitation();
@@ -252,8 +265,11 @@ export class BandejaApp {
     sauvePreferences(this.pref);
   }
 
+  /** Les réglages s'ouvrent du menu ou de la pause, et y reviennent ; le match reste figé derrière. */
   ouvreReglages(oui: boolean): void {
-    this.ecranUI = oui ? 'reglages' : 'menu';
+    if (oui) this.reglagesEnPause = this.ecranUI === 'pause';
+    this.ecranUI = oui ? 'reglages' : this.reglagesEnPause ? 'pause' : 'menu';
+    if (!oui) this.reglagesEnPause = false;
   }
 
   niveauSuivant(): void {
@@ -304,13 +320,15 @@ export class BandejaApp {
     const dt = Math.min(0.05, (t - this.dernier) / 1000);
     this.dernier = t;
     const lan = this.lan;
-    const actif = !this.portrait && this.ecranUI !== 'pause';
+    const actif = !this.portrait && this.ecranUI !== 'pause' && !this.reglagesEnPause;
     lan.avance(dt);
     if (lan.actif && !lan.hote) {
       // invité : on ne simule rien, on dessine ce que l'hôte envoie
       if (!this.portrait && (this.ecranUI === 'jeu' || this.ecranUI === 'fin')) lan.tourInvite(dt);
     } else if (actif && this.ecranUI !== 'fin' && this.ecranUI !== 'lan-salon') {
-      this.cumul += dt;
+      // un gros impact fige l'image un instant (jamais en réseau : l'hôte simule pour tout le monde)
+      if (this.effets.gel > 0 && !lan.actif) this.effets.gel -= dt;
+      else this.cumul += dt;
       if (lan.hote) this.cumul = lan.simuleHote(this.cumul);
       else {
         const lire = () => this.entrees.lireCommande();
@@ -341,6 +359,8 @@ export class BandejaApp {
     if (!lan.actif && this.jeu.mode === 'match' && this.jeu.phase === 'fin' && this.ecranUI === 'jeu')
       this.finMatch();
     if (actif) this.effets.maj(dt);
+    this.transition.suit(this.ecranUI === 'jeu' || this.ecranUI === 'pause' || this.reglagesEnPause, dt);
+    if (actif) this.hud.suit(this.jeu, dt);
     rendu(this, t / 1000);
     requestAnimationFrame((t2) => this.boucle(t2));
   }

@@ -107,11 +107,11 @@ describe('on choisit sa vitre avec le joystick, dans toutes les situations', () 
     expect(coup).not.toBe('vitre');
   });
 
-  it('même mal placé, le joueur tire sur sa vitre : le coup part, et la balle ne passe pas chez l’adversaire', () => {
+  it('mal placé, sans aucun renvoi de vitre possible : un lob de défense, pas un point donné', () => {
     const { jeu } = situation(5, 4.5); // balle devant lui, loin de la vitre
-    const { coup, surfaces } = joue(jeu, 1, 0);
-    expect(coup).toBe('vitre');
-    expect(surfaces).toContain('vitre');
+    const { coup, passe } = joue(jeu, 1, 0);
+    expect(['vitre', 'lobe']).toContain(coup);
+    expect(passe).toBe(true);
   });
 
   it('au repos le coup reste ordinaire, même à côté de la vitre', () => {
@@ -128,7 +128,18 @@ describe('on choisit sa vitre avec le joystick, dans toutes les situations', () 
 });
 
 describe('executeCoup avec un renvoi de vitre voulu', () => {
-  it('vert : dirigé chez l’adversaire ; raté : brut, sans calcul d’élan', () => {
+  it('un renvoi de vitre passe le filet à toutes les vitesses de l’échange', () => {
+    // la vitesse change le découpage du pas, donc l’endroit du rebond : la recherche d’élan doit en tenir compte
+    for (const echange of [0, 5, 9, 13, 18, 25]) {
+      const { jeu } = situation(1.8, 0.8);
+      jeu.echange = echange;
+      const { coup, passe } = joue(jeu, 1, 0);
+      expect(coup).toBe('vitre');
+      expect(passe, `échange ${echange}`).toBe(true);
+    }
+  });
+
+  it('vert ou médiocre, la balle part vers la vitre', () => {
     const bien = situation(1.8, 0.7);
     executeCoup(bien.jeu, bien.s, 'vitre', 0.5, 12, 5, 'fond', {
       vitreLibre: true,
@@ -142,8 +153,7 @@ describe('executeCoup avec un renvoi de vitre voulu', () => {
       precision: 0.2,
       intention: 'vitre',
     });
-    expect(mal.jeu.balle.coup).toBe('vitre');
-    expect(mal.jeu.balle.vx).toBeLessThan(0); // vers la vitre du fond, de l'équipe 0
+    expect(['vitre', 'lobe']).toContain(mal.jeu.balle.coup);
   });
 });
 

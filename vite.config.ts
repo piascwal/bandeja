@@ -92,7 +92,7 @@ export default defineConfig({
       },
       workbox: {
         // le POC gelé (public/reference/) n'a rien à faire dans le cache hors ligne
-        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}'],
+        globPatterns: ['**/*.{js,css,html,png,svg,webmanifest}', 'anims/**/*.json'],
         globIgnores: ['reference/**'],
       },
     }),

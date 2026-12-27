@@ -1,6 +1,7 @@
 import { clamp } from './aleatoire';
 import { BONUS_HUMAIN, LARG, LONG, MIL, VMAX } from './constants';
 import { frappable } from './coups';
+import { avancePlongeon } from './plongeon';
 import { dir } from './terrain';
 import type { Joueur, Partie, Point2 } from './types';
 
@@ -33,7 +34,18 @@ function pointDeFrappe(jeu: Partie, s: Joueur): Point2 | null {
   return plan && plan.s === s && !plan.vitre ? { x: plan.x - dir(s.eq) * 0.3, y: plan.y } : null;
 }
 
+/** Un pas de déplacement : à terre après un plongeon, le joueur glisse ; sinon il court. */
 export function bouge(jeu: Partie, s: Joueur, dt: number): void {
+  if (s.plonge > 0) avancePlongeon(s, dt);
+  else court(jeu, s, dt);
+  s.swing = Math.max(0, s.swing - dt / 0.32);
+  // le saut retombe
+  s.saut = Math.max(0, s.saut - 9 * dt);
+  s.tourne = Math.max(0, s.tourne - dt);
+  s.cd -= dt;
+}
+
+function court(jeu: Partie, s: Joueur, dt: number): void {
   let dvx = 0;
   let dvy = 0;
   const vmax = VMAX * (s.humain ? BONUS_HUMAIN : s.niv.vit);
@@ -65,11 +77,6 @@ export function bouge(jeu: Partie, s: Joueur, dt: number): void {
   else s.x = clamp(s.x, MIL + ECART_FILET, LONG - 0.25);
   s.y = clamp(s.y, 0.25, LARG - 0.25);
   s.pas += Math.hypot(s.vx, s.vy) * dt;
-  s.swing = Math.max(0, s.swing - dt / 0.32);
-  // le saut retombe
-  s.saut = Math.max(0, s.saut - 9 * dt);
-  s.tourne = Math.max(0, s.tourne - dt);
-  s.cd -= dt;
 }
 
 /** Deux partenaires ne se marchent pas dessus. */

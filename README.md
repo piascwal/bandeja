@@ -65,6 +65,7 @@ src/
               (le socle Wi-Fi vient de lan-kit)
 public/
   sprites/  — les six poses du joueur (PNG, recolorées par équipe au chargement)
+  anims/    — les planches animées, un dossier par personnage (planche.png + anims.json)
   icons/    — icônes de l'app (générées depuis assets/icone-app.jpg)
   reference/— le POC d'origine, gelé
 tests/      — tests Vitest de la simulation
@@ -101,6 +102,7 @@ pas(jeu, PAS, () => entrees.lireCommande()); // avance d'un pas fixe (1/120 s)
 | `service.ts`                                                           | Mise en place, jauge, service de l'ordinateur                                            |
 | `coups.ts`                                                             | Exécution d'un coup (trajectoire, erreur, effet), replacement des équipes                |
 | `contre-vitre.ts`                                                      | Recherche d'un élan qui rebondit contre sa propre vitre                                  |
+| `plongeon.ts`                                                          | Le plongeon de l'humain sur une balle qui va mourir                                      |
 | `prevision.ts`                                                         | Prévision de trajectoire et choix de qui joue la balle                                   |
 | `ia.ts`                                                                | Choix des coups et déplacements de l'ordinateur                                          |
 | `humain.ts`                                                            | Application de la `Commande` du joueur (coups anticipés, visée, vitres)                  |
@@ -119,7 +121,7 @@ boîte aux lettres) est le paquet partagé
 | Fichier         | Rôle                                                                                                 |
 | --------------- | ---------------------------------------------------------------------------------------------------- |
 | `protocole.ts`  | Version du protocole, identité sur le réseau (`APP`), limites, listes d'énumérations                 |
-| `instantane.ts` | Photographie de la partie → 166 octets binaires ; décodage strict (tout ce qui est abîmé est rejeté) |
+| `instantane.ts` | Photographie de la partie → 184 octets binaires ; décodage strict (tout ce qui est abîmé est rejeté) |
 | `appliquer.ts`  | Pose un instantané sur la partie locale d'un invité ; recalcule la prévision du rebond               |
 | `synchro.ts`    | Tampon de l'invité : léger retard adaptatif, interpolation, jamais d'extrapolation                   |
 | `evenements.ts` | Validation des évènements reçus (sons et effets), reconstruits champ par champ                       |
@@ -205,7 +207,8 @@ qu'utilisent les tests de bout en bout).
 
 ### Ralenti des points
 
-Un échange d'au moins 2,5 s est rejoué après l'annonce du point : ses 2,4 dernières
+Seuls les beaux points sont rejoués après leur annonce (`beauPoint` dans `core/regles.ts`) : un échange
+d'au moins 24 coups (`RALENTI_COUPS`), un por 3 / por 4, la balle de match ou un super coup. On revoit les 2,4 dernières
 secondes, à 60 % de la vitesse, sous une pastille RALENTI (constantes `RALENTI_*`
 dans `core/constants.ts`). Chaque écran enregistre ce qu'il affiche (`app/ralenti.ts`)
 et rejoue sur une partie à part. Le cœur ne fait qu'allonger l'annonce du point
@@ -250,6 +253,22 @@ miroir : votre équipe joue à droite, loin du joystick.
 Le décor (foule, gazon, murs, vitre de devant) est calculé une fois par
 taille d'écran, pixel par pixel, en retrouvant pour chaque pixel le point de
 la piste qu'il montre (`decor.ts`, `decor-murs.ts`).
+
+**Les joueurs.** `render/planches.ts` associe un personnage à chaque siège (`PERSONNAGES`) et charge ses
+planches ; `render/animation-planche.ts` choisit l'image d'après l'état de la partie (l'image d'impact
+tombe quand la raquette touche la balle). Le nombre d'images de chaque animation se lit dans
+`anims.json`. Un siège sans planche garde les poses fixes de `public/sprites/`, que
+`render/animation.ts` anime en les enchaînant et en les déformant. Pour ajouter un personnage : déposer
+`public/anims/<id>/planche.png` et `anims.json`, puis mettre son `<id>` dans `PERSONNAGES`. Rien de tout
+cela ne passe par le réseau : chaque écran déduit les gestes de l'instantané.
+
+**Le HUD.** `tableau.ts` (score et jauges SUPER), `bandeau-led.ts` (panneau au pied de la vitre du fond :
+annonces, échange et vitesse), `commandes.ts` et `icones.ts` (boutons), `banniere.ts` (annonces de point),
+`repere.ts` (anneau au sol qui se referme quand la balle arrive), `jauge-service.ts`. `hud-memoire.ts` retient
+ce qui vient de changer, pour animer les chiffres et les jauges.
+
+**Les effets.** `effets.ts` tient les particules, les ondes, les secousses et l'arrêt sur image des gros
+coups (en solo seulement : en réseau, le temps appartient à l'hôte).
 
 ## Mise à jour
 
@@ -319,8 +338,8 @@ déplacement_, désactivée par défaut), le joueur qui va jouer la balle y est
 conduit tout seul quand le joystick est au repos ; en réseau, c'est le réglage
 de l'hôte qui vaut pour tous.
 
-**Vitesse visible.** Le compteur affiche « ECHANGE n » puis « VITESSE X1.7 » avec une
-jauge (×1,0 au service, sans plafond ; la jauge est pleine à ×2), et la balle elle-même a un halo qui grandit et
+**Vitesse visible.** Le panneau lumineux affiche « ECHANGE n » et « VITESSE X1.7 »
+(×1,0 au service, sans plafond), et la balle elle-même a un halo qui grandit et
 chauffe (jaune, orange, rouge) avec une traînée qui apparaît plus tôt.
 
 **Quand part le coup ?** Il faut d'abord se placer, puis déclencher au bon moment. L'appui
@@ -354,9 +373,8 @@ même hauteur, mêmes rebonds ; c'est son **temps** qui s'écoule plus vite. Le 
 dans `Balle.accel` et `physique` (`core/balle.ts`) avance la balle de `dt × accel`, découpé en pas qui ne
 dépassent jamais celui d'une balle normale (la physique reste exacte, la prévision de l'IA et la croix au
 sol aussi : elles passent par la même fonction). Tous les coups accélèrent (lob et amorti compris), pas
-le service ni le super coup. Un compteur
-« ECHANGE n » sous le tableau des scores chauffe de couleur (blanc, or, orange,
-rouge) et affiche le bonus de vitesse de la balle.
+le service ni le super coup. Le panneau
+lumineux au pied de la vitre du fond chauffe de couleur avec l'échange (or, orange, rouge).
 
 **Piste plein écran.** Par défaut la piste remplit tout l'écran et les commandes (semi-
 transparentes) se posent par-dessus ; Réglages avancés › _Commandes hors terrain_ réserve
@@ -377,6 +395,10 @@ balle haute, FRAPPE choisit seul selon la place et la charge : au filet et
 bien armé, un smash (par 3 / par 4 si c'est très fort et très haut) ; à
 mi-court, une víbora ; au fond, une bandeja. Un bon timing (balle proche de la
 raquette) rend le coup précis.
+
+**Plongeon** (`core/plongeon.ts`, `tests/plongeon.test.ts`). Un coup armé sur une balle qui va mourir hors de
+portée de raquette, mais à moins de 2,7 m (`PORTEE_PLONGEON`), fait plonger le joueur : il la remet en jeu
+d'un lob de fortune, de qualité plafonnée, puis reste au sol 0,8 s (`DUREE_PLONGEON`). Réservé aux humains.
 
 **Moteur de qualité des coups** (`core/qualite.ts`, `tests/qualite.test.ts`). Un coup
 n'est jamais « réussi ou raté » : sa qualité, de 1 (rouge, très médiocre) à 5 (vert,
@@ -489,7 +511,7 @@ du filet), le renvoi est normal, son coup est limité à mi-puissance
 et l'équipe qui a lobé a l'avantage : son prochain coup est plus fort (+0,2). Un
 lob encore haut au-dessus d'un joueur au filet peut toujours être smashé.
 
-**Renvoi dans sa vitre** (`murVise`, `placementVitre`, `vitreBrute` dans `core/contre-vitre.ts`). Le
+**Renvoi dans sa vitre** (`murVise`, `placementVitre` dans `core/contre-vitre.ts`). Le
 joueur décide, avec le joystick au moment du coup : poussé presque à fond (`SEUIL_VITRE` 0,8, cône
 d'environ 40°) vers l'**arrière**, FRAPPE part sur la vitre du fond. **Il n'y a plus de renvoi vers les
 vitres de côté** pour l'humain : pousser vers un côté donne un coup ordinaire (le CPU garde les siens).
@@ -501,9 +523,9 @@ joueur par rapport à la balle et à la vitre (la balle dans son dos est idéale
 devant ou à quelques mètres de la vitre reste jouable ; la vitre de côté, pour le CPU, ne couvre que les 4 premiers
 mètres, au-delà c'est le grillage), de la hauteur de la balle et du timing. Dans presque tous les cas
 l'élan est cherché par simulation (`contreVitre`) et la balle ressort au-dessus du filet, vers 6 m
-derrière lui : exact à partir du vert, à peine faussé en orange (6 %) ou en rouge (14 %). Le coup
-n'est « brut » (droit sur la vitre, de travers, souvent chez soi : `vitreBrute`) que s'il n'existe
-aucun élan. La pénalité du lob subi ne s'applique pas à ce coup : c'est la réponse au lob.
+derrière lui : exact à partir du vert, à peine faussé en orange (6 %) ou en rouge (14 %). L'élan
+est cherché à la vitesse réelle de l'échange. S'il n'en existe aucun, le coup devient un lob défensif : il
+ne part jamais à l'aveugle dans son propre camp. La pénalité du lob subi ne s'applique pas à ce coup : c'est la réponse au lob.
 Le nom du coup (« VITRE ») n'apparaît qu'à l'impact. Armer son coup fige presque le
 joueur (`FREIN_ARME` 0,12, puis `FREIN_ZONE` ×0,35 dans la zone de frappe, balle à moins de 2 m
 environ) : on se place d'abord, puis le joystick sert à diriger le coup. La recherche d'élan joue
@@ -547,8 +569,8 @@ bien placé ne la touchait pas). Maintenant l'écart médian est de 5 cm, et moi
 (`tests/simulation.test.ts`).
 
 **Repère au sol.** Après le premier rebond de la balle (donc aussi quand elle revient de la
-vitre), une croix au sol marque l'endroit où se placer pour la jouer : clignotante si c'est
-vous qui devez la prendre, discrète sinon.
+vitre), une croix au sol marque l'endroit où se placer pour la jouer. Si c'est à vous de la prendre, un
+anneau se referme autour d'elle : il la touche quand la balle arrive.
 
 **Jeu de vitre.** Un coup _plat_ chargé (au-delà de la moitié de la jauge) a un
 rebond vif (`Balle.vif`) : plus il est chargé, plus la balle bondit après son

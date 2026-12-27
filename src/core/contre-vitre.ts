@@ -1,4 +1,4 @@
-import { alea, clamp, gauss, type Aleatoire } from './aleatoire';
+import { clamp, gauss, type Aleatoire } from './aleatoire';
 import { physique, type SurContact } from './balle';
 import { LARG, MIL, PAS, VITESSE, VITRE_COTE } from './constants';
 import { dir, fond } from './terrain';
@@ -9,7 +9,7 @@ import type { Balle, CorpsBalle, Equipe, Joueur, Mur } from './types';
  * celle de côté : mur = 'haut' / 'bas' à l'écran) pour qu'elle reparte
  * au-dessus du filet. On cherche par simulation un élan qui retombe chez
  * l'adversaire ; s'il n'y en a aucun, la balle n'est pas touchée et on
- * renvoie false.
+ * renvoie false. `accel` est la vitesse à laquelle la balle partira (voir `accelerationEchange`).
  */
 export function contreVitre(
   b: CorpsBalle,
@@ -18,11 +18,12 @@ export function contreVitre(
   mur: Mur,
   rng: Aleatoire,
   erreur = 0,
+  accel = 1,
 ): boolean {
   const z0 = Math.max(0.3, b.z);
   let best: { sc: number; vx: number; vy: number; vz: number } | null = null;
   for (const [vx, vy, vz] of essais(b, eq, ty, mur)) {
-    const res = simule(b.x, b.y, z0, vx, vy, vz, eq);
+    const res = simule(b.x, b.y, z0, vx, vy, vz, eq, accel);
     if (!res || res.y <= 0.3 || res.y >= LARG - 0.3) continue;
     // on vise ~6 m derrière le filet, et pour la vitre du fond, la profondeur demandée
     const sc =
@@ -77,25 +78,6 @@ export function placementVitre(b: Balle, s: Joueur, mur: Mur): number {
   return (0.5 * derriere + 0.5 * proche) * vitre;
 }
 
-/** Un renvoi raté : la balle part droit sur la vitre sans être dirigée, et revient comme elle peut (souvent chez soi). */
-export function vitreBrute(b: CorpsBalle, eq: Equipe, mur: Mur, rng: Aleatoire): void {
-  const d = dir(eq);
-  const v = alea(rng, 6, 12);
-  b.z = Math.max(0.3, b.z);
-  if (mur === 'fond') {
-    b.vx = -d * v;
-    b.vy = gauss(rng) * 2.5;
-  } else {
-    b.vx = d * alea(rng, -2, 3);
-    b.vy = (mur === 'haut' ? -1 : 1) * v;
-  }
-  b.vz = alea(rng, 1.5, 5);
-  b.spin = 'plat';
-  b.roule = false;
-  b.portres = false;
-  b.por = 0;
-}
-
 /** Les élans essayés : vers le fond, ou vers la vitre de côté. */
 function essais(b: CorpsBalle, eq: Equipe, ty: number, mur: Mur): [number, number, number][] {
   const d = dir(eq);
@@ -116,7 +98,16 @@ function essais(b: CorpsBalle, eq: Equipe, ty: number, mur: Mur): [number, numbe
 }
 
 /** Où retombe la balle si elle touche d'abord sa propre vitre puis le sol adverse ; null sinon. */
-function simule(x: number, y: number, z: number, vx: number, vy: number, vz: number, eq: Equipe) {
+function simule(
+  x: number,
+  y: number,
+  z: number,
+  vx: number,
+  vy: number,
+  vz: number,
+  eq: Equipe,
+  accel: number,
+) {
   const c: CorpsBalle = {
     x,
     y,
@@ -131,7 +122,8 @@ function simule(x: number, y: number, z: number, vx: number, vy: number, vz: num
     portres: false,
     por: 0,
     vif: 0,
-    accel: 1,
+    // la vitesse de l'échange change le découpage du pas, donc l'endroit exact du rebond : on simule la vraie
+    accel,
     super: 0,
     rebonds: 0,
   };

@@ -34,6 +34,7 @@ export function nouveauJoueur(id: number, eq: Equipe, poste: 0 | 1, humain: bool
     charge: 0,
     cd: 0,
     saut: 0,
+    plonge: 0,
     pas: 0,
     face,
     tourne: 0,

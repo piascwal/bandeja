@@ -71,6 +71,8 @@ export const DUREE_POINT = 1.9;
  * après RALENTI_DEBUT : les RALENTI_CLIP dernières secondes, à RALENTI_RYTHME.
  */
 export const RALENTI_ECHANGE = 2.5;
+/** … et d'au moins ce nombre de coups (ou por 3 / por 4, ou balle de match : voir `beauPoint`). */
+export const RALENTI_COUPS = 24;
 export const RALENTI_DEBUT = 1;
 export const RALENTI_CLIP = 2.4;
 export const RALENTI_RYTHME = 0.6;

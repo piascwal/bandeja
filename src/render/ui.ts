@@ -32,10 +32,14 @@ export function bouton(
   st: StyleBouton = {},
 ): void {
   const e = st.e ?? 1;
-  px(g, x - 1, y - 1, w + 2, h + 2, C.contour);
-  px(g, x, y, w, h, st.couleur ?? '#1f2650');
-  px(g, x, y, w, 1, st.clair ?? '#3a4590');
-  px(g, x, y + h - 2, w, 2, st.fonce ?? '#141939');
+  // coins coupés, arête claire en haut, tranche sombre en bas
+  px(g, x, y - 1, w, h + 2, C.contour);
+  px(g, x - 1, y, w + 2, h, C.contour);
+  px(g, x + 1, y, w - 2, h, st.couleur ?? '#1f2650');
+  px(g, x, y + 1, w, h - 2, st.couleur ?? '#1f2650');
+  px(g, x + 1, y, w - 2, 1, st.clair ?? '#3a4590');
+  const tranche = h >= 20 ? 3 : 2;
+  px(g, x + 1, y + h - tranche, w - 2, tranche, st.fonce ?? '#141939');
   texte(g, label, x + w / 2, y + Math.round((h - 7 * e) / 2) - 1, st.texte ?? C.blanc, e, 'c');
   zones.push({ x, y, w, h, act });
 }
