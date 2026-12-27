@@ -28,22 +28,26 @@ describe('les planches animées', () => {
     expect(lisFiche(f)).toBeNull();
   });
 
-  it('pendant un match entier, l’image choisie existe toujours et les gestes varient', () => {
-    const fiche = lisFiche(lis('mat'))!;
-    const jeu = partieTest({ mode: 'match', sieges: [0], aide: true }, 5);
-    const vue = new VueJoueurs();
-    const vus = new Set<string>();
-    for (let i = 0; i < 100 / PAS; i++) {
-      pas(jeu, PAS, () => frappeurImmobile(i));
-      jeu.evenements.length = 0;
-      if (i % 2) continue;
-      vue.majTous(jeu);
-      for (const s of jeu.joueurs) {
-        const c = choisitImage(fiche, jeu, s, vue);
-        if (!fiche.anims[c.anim].images[c.i]) throw new Error(`${c.anim} ${c.i}`);
-        vus.add(c.anim);
+  const dessines = PERSONNAGES.filter((p) => p !== null);
+  it.each(dessines)(
+    '%s : pendant un match entier, l’image choisie existe toujours et les gestes varient',
+    (p) => {
+      const fiche = lisFiche(lis(p))!;
+      const jeu = partieTest({ mode: 'match', sieges: [0], aide: true }, 5);
+      const vue = new VueJoueurs();
+      const vus = new Set<string>();
+      for (let i = 0; i < 100 / PAS; i++) {
+        pas(jeu, PAS, () => frappeurImmobile(i));
+        jeu.evenements.length = 0;
+        if (i % 2) continue;
+        vue.majTous(jeu);
+        for (const s of jeu.joueurs) {
+          const c = choisitImage(fiche, jeu, s, vue);
+          if (!fiche.anims[c.anim].images[c.i]) throw new Error(`${c.anim} ${c.i}`);
+          vus.add(c.anim);
+        }
       }
-    }
-    expect(ANIMATIONS.filter((a) => vus.has(a)).length).toBeGreaterThanOrEqual(10);
-  });
+      expect(ANIMATIONS.filter((a) => vus.has(a)).length).toBeGreaterThanOrEqual(10);
+    },
+  );
 });

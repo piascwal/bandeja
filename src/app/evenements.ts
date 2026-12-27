@@ -132,7 +132,7 @@ export function joueEvenements(
           if (ev.humain) vibre(p > 0.8 ? 25 : 12);
         }
         // le nom du coup, de la couleur de sa qualité : rouge très médiocre, vert parfait
-        const nom = ev.portres ? 'PAR 3 !!' : NOMS_COUPS[ev.coup];
+        const nom = ev.portres ? 'PAR 3' : NOMS_COUPS[ev.coup];
         const plonge = jeu.joueurs.some((j) => j.plonge > 0 && Math.hypot(j.x - ev.x, j.y - ev.y) < 1);
         if (!plonge) fx.bulle(ev.q === 5 ? `${nom} !` : nom, sx, sy - 10, couleurQ, ev.humain && ev.q === 5);
         if (ev.q === 5) {

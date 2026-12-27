@@ -51,7 +51,7 @@ export interface Planche extends FicheAnims {
 }
 
 /** Le personnage de chaque siège (0 et 1 : votre équipe) ; null : le joueur dessiné d'origine, à la couleur de l'équipe. */
-export const PERSONNAGES: readonly (string | null)[] = ['mat', null, null, null];
+export const PERSONNAGES: readonly (string | null)[] = ['mat', 'roro', null, null];
 
 const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
