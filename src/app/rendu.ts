@@ -1,4 +1,7 @@
 import { dessineCommandes } from '@render/commandes';
+import { zoomCharge } from '@render/charge-super';
+import { dessineDepart } from '@render/depart-super';
+import { prechauffe } from '@render/finale-prechauffe';
 import { dessineFinale } from '@render/finale-vue';
 import { dessineParade } from '@render/parade-vue';
 import { dessineBanniere } from '@render/banniere';
@@ -25,6 +28,17 @@ import { construitPings, construitVueListe, construitVueSalon } from './vues-lan
 const ZOOM_IMPACT = 0.07;
 
 const secousseAleatoire = (s: number) => (s > 0.2 ? Math.round((Math.random() * 2 - 1) * s) : 0);
+
+/** Où la caméra zoome : sur la balle pendant la charge d'un super coup, sur son impact, ou sur un gros coup. */
+function camera({ jeu, effets, K, pref }: BandejaApp, punch: number): { zoom: number; x: number; y: number } {
+  const f = effets.finale;
+  if (f.zoom !== 1) return { zoom: f.zoom, x: f.x, y: f.y };
+  if (jeu.approche && !pref.secoussesReduites) {
+    const [x, y] = K.proj(jeu.balle.x, jeu.balle.y, jeu.balle.z);
+    return { zoom: zoomCharge(jeu), x, y };
+  }
+  return { zoom: 1 + ZOOM_IMPACT * punch * punch, x: effets.coupCamera.x, y: effets.coupCamera.y };
+}
 
 /** Dessine une image : la piste (secouée par les gros impacts), le tableau, puis l'écran en cours. */
 export function rendu(app: BandejaApp, t: number): void {
@@ -56,9 +70,8 @@ export function rendu(app: BandejaApp, t: number): void {
   const rejeu = app.ralenti.actif && ecranUI === 'jeu';
   // le coup de caméra de la fin d'un super coup : zoom sur l'impact
   const punch = rejeu || app.pref.secoussesReduites ? 0 : effets.coupCamera.k;
-  const zoom = rejeu ? 1 : effets.finale.zoom !== 1 ? effets.finale.zoom : 1 + ZOOM_IMPACT * punch * punch;
+  const { zoom, x, y } = rejeu ? { zoom: 1, x: 0, y: 0 } : camera(app, punch);
   if (zoom !== 1) {
-    const { x, y } = effets.finale.zoom !== 1 ? effets.finale : effets.coupCamera;
     g.translate(x, y);
     g.scale(zoom, zoom);
     g.translate(-x, -y);
@@ -77,6 +90,10 @@ export function rendu(app: BandejaApp, t: number): void {
   if (!horsMatch && !effets.finale.actif) {
     dessineTableau(v, jeu, app.hud, ecranUI === 'jeu');
   }
+  if (effets.depart && !horsMatch && !rejeu) {
+    const d = effets.depart;
+    dessineDepart(v, d, app.planches[d.id] ?? null, app.sprites[d.eq]);
+  }
   if (effets.banniere && !horsMatch && !rejeu) dessineBanniere(v, effets.banniere);
 
   const reglages = app.pref;
@@ -89,7 +106,7 @@ export function rendu(app: BandejaApp, t: number): void {
     const e = app.entrees;
     const joy = e.joy;
     // pendant la parade, plus de commandes : le camp qui subit a la jauge et son bouton STOP, les autres voient la jauge adverse
-    if (!jeu.parade)
+    if (!jeu.parade && !effets.finale.actif)
       dessineCommandes(v, jeu, {
         tactile: e.tactile,
         joy,
@@ -181,6 +198,8 @@ export function rendu(app: BandejaApp, t: number): void {
   if (attente) dessineAttente(v, app.boutons, attente, t);
   if (!rejeu && ecranUI === 'jeu')
     dessineFinale(v, effets.finale, app.boutons, () => app.passeRalenti(), app.passe.touche);
+  // les décors des super coups se préparent pendant les temps morts
+  if ((horsMatch || jeu.phase === 'point') && !effets.finale.actif && !effets.depart) prechauffe(v);
   app.transition.dessine(v);
   if (effets.flash > 0) {
     g.fillStyle = `rgba(255,255,255,${effets.flash * 0.5})`;

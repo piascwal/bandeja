@@ -16,6 +16,9 @@ let superEnCours = 0;
 /** Le dernier impact à l'écran : c'est là que la fin spectaculaire du super coup se joue. */
 let dernierImpact: [number, number, number] = [0, 0, 0];
 
+const distance = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+  Math.hypot(a.x - b.x, a.y - b.y);
+
 /** Les effets d'un impact de super coup sur le sol : cratère, débris, écran qui tremble ; la scène finale s'ouvre. */
 function impactSuper(
   variante: number,
@@ -112,8 +115,16 @@ export function joueEvenements(
           fx.etincelles(sx, sy - 4, 20, '#ffffff', 100);
           fx.onde('frappe', bx, by, 26, c, 0.35);
           fx.choc(bx, by, 1, 0.12);
-          fx.annonce(NOMS_SUPER[ev.sv] ?? 'SUPER !', 'SUPER COUP', c, 1.3);
-          fx.bulle('SUPER !!', sx, sy - 10, c);
+          const s = jeu.joueurs.reduce((a, j) => (distance(j, ev) < distance(a, ev) ? j : a));
+          fx.banniere = null;
+          fx.depart = {
+            variante: ev.sv,
+            nom: NOMS_SUPER[ev.sv] ?? 'SUPER !',
+            id: s.id,
+            eq: s.eq,
+            sens: sx < K.cx ? 1 : -1,
+            t: 0,
+          };
           if (ev.humain) vibre(90);
           break;
         }

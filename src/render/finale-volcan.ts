@@ -1,8 +1,10 @@
-import { CHOC_S, FINALE_FIN_S, LUNE_FIN_S, type FinaleSuper } from './finale-super';
-import { clamp01, h } from './finale-outils';
+import { comete, FLAMMES } from './finale-balle';
+import { espace } from './finale-ciel';
+import { anneauChoc, explosion, gravats, traitsRadiaux } from './finale-feu';
 import { geyser } from './finale-geyser';
-import { C } from './palette';
-import { px } from './primitives';
+import { bruit, clamp01, encre, garde, h, lisse, peint, relief, trame, tremble } from './finale-outils';
+import { CHOC_S, type FinaleSuper } from './finale-super';
+import { disque, px } from './primitives';
 import type { Vue } from './vue';
 
 /**
@@ -13,27 +15,13 @@ import type { Vue } from './vue';
  * 4. la caméra se colle à la balle qui fonce vers la surface, la lave dans son sillage ;
  * 5. elle sort du volcan dans une explosion, puis l'éruption : un geyser de lave, la balle à son sommet.
  */
-const RECUL_FIN = 0.85;
-const DEPART = 0.85;
+const RECUL_FIN = 0.9;
+const DEPART = 0.82;
 const TOUR_DEBUT = 1.3;
 const TOUR_FIN = 1.7;
 const POURSUITE = 1.7;
 const ARRIVEE = 2.3;
 const DEBUT_GEYSER = 2.5;
-
-/** Les couches de la Terre en coupe : rayon relatif et couleur. */
-const COUCHES: [number, string][] = [
-  [1, '#5a4030'], // croûte
-  [0.9, '#a03c18'], // manteau
-  [0.68, '#e0551a'], // manteau profond
-  [0.45, '#ffa028'], // noyau externe
-  [0.22, '#fff2b0'], // noyau interne
-];
-
-const lisse = (x: number): number => {
-  const k = clamp01(x);
-  return k * k * (3 - 2 * k);
-};
 
 /** Où en est la balle sur le diamètre (0 : le court, 1 : le volcan) : elle descend, puis fonce vers la sortie. */
 const avancee = (t: number): number =>
@@ -42,32 +30,66 @@ const avancee = (t: number): number =>
     : 0.75 + 0.25 * clamp01((t - POURSUITE) / (ARRIVEE - POURSUITE));
 
 export function volcan(v: Vue, f: FinaleSuper): void {
-  const { g, W, H } = v;
   if (f.t < DEBUT_GEYSER) coupe(v, f);
   else geyser(v, f, DEBUT_GEYSER);
-  g.globalAlpha = 1;
-  // la fin se fond au noir
-  if (f.t > LUNE_FIN_S) {
-    g.globalAlpha = clamp01((f.t - LUNE_FIN_S) / (FINALE_FIN_S - LUNE_FIN_S));
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, W, H);
-    g.globalAlpha = 1;
-  }
+}
+
+/** Les roches de la Terre en coupe, du bord vers le centre : [rayon relatif, teintes sombre → claire]. */
+const COUCHES: readonly [number, readonly number[]][] = (
+  [
+    [1, ['#2a6a34', '#3e9a4a', '#6cc85a']],
+    [0.975, ['#3a2a22', '#5a4030', '#7a5a40']],
+    [0.87, ['#5a1e16', '#7c2a18', '#a03c18']],
+    [0.66, ['#a03010', '#d04a14', '#f06a1a']],
+    [0.43, ['#e07014', '#ffa028', '#ffc850']],
+    [0.2, ['#ffd860', '#fff2b0', '#ffffff']],
+  ] as [number, string[]][]
+).map(([r, c]) => [r, c.map(encre)]);
+const MER = ['#16429c', '#2a68d0'].map(encre);
+
+/** La Terre en coupe, peinte au double de sa taille (la caméra s'en approche beaucoup). */
+function terre(R: number): HTMLCanvasElement {
+  return garde(`coupe:${R}`, () =>
+    peint(R * 2 + 1, R * 2 + 1, (i, j) => {
+      const x = (i - R) / R;
+      const y = (j - R) / R;
+      const d = Math.hypot(x, y);
+      if (d > 1) return 0;
+      const a = Math.atan2(y, x) / (Math.PI * 2) + 0.5;
+      // les couches ondulent, la matière tourne en volutes près du noyau
+      const onde = (relief(a * 24, d * 3, 24) - 0.5) * (d > 0.9 ? 0.02 : 0.07);
+      const matiere = relief(a * 36 + d * 9 * (1 - d), d * 15, 36);
+      const teinte = matiere * 1.5 + trame(i, j) * 0.9 - 0.35;
+      if (d > 0.975 && bruit(a * 9, 2, 9) > 0.45 && Math.abs(a - 0.25) > 0.05 && Math.abs(a - 0.75) > 0.05)
+        return MER[teinte > 0.7 ? 1 : 0]!;
+      let n = 0;
+      while (n < COUCHES.length - 1 && d + onde < COUCHES[n + 1]![0]) n++;
+      const c = COUCHES[n]![1];
+      return c[Math.max(0, Math.min(2, Math.floor(teinte * 2)))]!;
+    }),
+  );
+}
+
+/** Dans la croûte : un squelette de dinosaure et un coffre, pour qui a l'œil. */
+function fossiles(g: CanvasRenderingContext2D, R: number): void {
+  g.save();
+  g.rotate(0.3);
+  g.translate(0, -R * 0.925);
+  g.fillStyle = '#e8dcc0';
+  for (let i = 0; i < 9; i++) g.fillRect(i * 1.2 - 5, Math.sin(i * 0.5) * 1.2, 1, 1);
+  for (let i = 2; i < 6; i++) g.fillRect(i * 1.2 - 5, 1, 0.5, 2.2);
+  g.fillRect(6, -1.5, 2.6, 1.6);
+  g.restore();
 }
 
 /** La Terre en coupe : le court en haut, le volcan en bas ; la balle la traverse, la Terre se retourne, on la suit. */
 function coupe(v: Vue, f: FinaleSuper): void {
   const { g, W, H } = v;
   const t = f.t;
-  const entree = clamp01((t - CHOC_S) / 0.12);
-  g.globalAlpha = entree;
-  g.fillStyle = '#02030a';
-  g.fillRect(0, 0, W, H);
-  for (let i = 0; i < 80; i++)
-    px(g, h(i) * W, h(i + 77) * H, i % 9 === 0 ? 2 : 1, i % 9 === 0 ? 2 : 1, '#ffffff');
+  espace(g, W, H, t, t * 14);
   const cx = W / 2;
-  const cy = H / 2 + 6;
-  const R = Math.round(H * 0.38);
+  const cy = H / 2 + 4;
+  const R = Math.round(H * 0.4);
   const tour = Math.PI * lisse((t - TOUR_DEBUT) / (TOUR_FIN - TOUR_DEBUT));
   const s = avancee(t);
   const yb = -R + 2 * R * s;
@@ -76,134 +98,115 @@ function coupe(v: Vue, f: FinaleSuper): void {
   const byE = cy + Math.cos(tour) * yb;
   // la caméra : on recule depuis le court ; pendant la poursuite on se colle à la balle ; à la sortie, au cratère
   const poursuite = lisse((t - POURSUITE) / 0.2);
-  const zoom = t < RECUL_FIN ? 7 - 6 * lisse((t - CHOC_S) / (RECUL_FIN - CHOC_S)) : 1 + 3.5 * poursuite;
-  const ancreX = t < RECUL_FIN ? cx : bxE;
-  const ancreY = t < RECUL_FIN ? cy - R : byE;
-  const cibleY = t < RECUL_FIN ? cy - R : byE + (H * 0.6 - byE) * poursuite;
-  // la poursuite tremble, la sortie encore plus
+  const recul = t < RECUL_FIN;
+  const zoom = recul ? 7 - 6 * lisse((t - CHOC_S) / (RECUL_FIN - CHOC_S)) : 1 + 3.2 * poursuite;
+  const ancreX = recul ? cx : bxE;
+  const ancreY = recul ? cy - R : byE;
+  const cibleY = recul
+    ? cy - R + (H * 0.3 - cy + R) * (1 - lisse((t - CHOC_S) / (RECUL_FIN - CHOC_S)))
+    : byE + (H * 0.62 - byE) * poursuite;
   const age = t - ARRIVEE;
-  const secousse = t > POURSUITE ? (age > 0 ? 7 * (1 - clamp01(age / 0.25)) : 1.5 * poursuite) : 0;
-  const sx = (h(Math.floor(t * 50)) - 0.5) * secousse * 2;
-  const sy = (h(Math.floor(t * 50) + 3) - 0.5) * secousse * 2;
+  const [sx, sy] = tremble(t, t > POURSUITE ? (age > 0 ? 9 : 2.5 * poursuite) : 1);
   g.save();
-  g.translate(ancreX + sx, cibleY + sy);
+  g.translate(Math.round(ancreX + sx), Math.round(cibleY + sy));
   g.scale(zoom, zoom);
-  g.translate(-ancreX, -ancreY);
-  g.translate(cx, cy);
+  g.translate(cx - ancreX, cy - ancreY);
   g.rotate(tour);
-  terre(g, R, t, entree);
-  // le tunnel creusé par la balle : sombre dans la croûte, de la lave plus bas ; derrière elle, la lave qui la suit
-  for (let y = -R; y < yb; y += 2) {
+  globeCoupe(g, R, t, age);
+  // le tunnel creusé par la balle : sombre dans la croûte, incandescent plus bas
+  for (let y = -R; y < yb; y += 1) {
     const r = Math.abs(y) / R;
-    px(g, -1, y, 3, 2, r > 0.9 ? '#120c08' : r > 0.45 ? '#ff6a1a' : '#fff2b0');
+    const l = 1.6 + 0.7 * Math.sin(y * 0.9 + t * 20);
+    g.fillStyle = r > 0.87 ? '#1a0e0a' : r > 0.43 ? '#ffb43a' : '#ffffff';
+    g.fillRect(-l, y, l * 2, 1.2);
   }
-  if (t > POURSUITE && s < 1) {
-    for (let i = 0; i < 26; i++) {
-      const d = i * 2.2 + ((t * 120) % 2.2);
-      g.globalAlpha = 1 - i / 26;
-      px(g, -2 + Math.sin(i + t * 30), yb - d, 4, 2, i < 6 ? '#fff2b0' : '#ff8a1a');
-    }
-    g.globalAlpha = 1;
-  }
-  // la balle, et la lave qu'elle emporte depuis le noyau
   if (s > 0 && s < 1) {
-    const lave = 2 + 5 * clamp01((s - 0.4) / 0.25);
-    g.globalAlpha = entree * 0.85;
-    g.fillStyle = '#ff8a1a';
+    // elle repousse la roche : un bourrelet de lave devant elle
+    const r = 3.4 + 1.5 * clamp01((s - 0.4) / 0.25);
+    g.fillStyle = '#fff2b0';
     g.beginPath();
-    g.ellipse(0, yb, lave, lave * (t > POURSUITE ? 1.8 : 1), 0, 0, Math.PI * 2);
+    g.arc(0, yb, r, 0, Math.PI * 2);
     g.fill();
-    g.globalAlpha = entree;
-    px(g, -2, yb - 2, 5, 5, C.contour);
-    px(g, -1, yb - 1, 3, 3, C.balle);
-  }
-  // la sortie : la balle jaillit du cratère, des bombes de lave partent dans tous les sens
-  if (age >= 0) {
-    const haut = R + 14 + age * 220;
-    px(g, -2, R + 13, 4, haut - R - 13, '#ffd27a');
-    px(g, -2, haut - 2, 5, 5, C.contour);
-    px(g, -1, haut - 1, 3, 3, C.balle);
-    for (let i = 0; i < 40; i++) {
-      const a = (h(i + 11) - 0.5) * 2.4;
-      const vit = 60 + h(i + 31) * 160;
-      g.globalAlpha = clamp01(1 - age / 0.3);
-      px(g, Math.sin(a) * vit * age, R + 13 + Math.cos(a) * vit * age, 2, 2, i % 3 ? '#ffb24a' : '#fff2b0');
-    }
-    g.globalAlpha = 1;
   }
   g.restore();
-  // la vitesse : des traits qui filent pendant la poursuite
-  if (t > POURSUITE && t < ARRIVEE) {
-    g.globalAlpha = 0.5 * poursuite;
-    for (let i = 0; i < 26; i++) {
-      const x = h(i + 140) * W;
-      const y = ((t * 900 + h(i) * H) % (H + 60)) - 30;
-      px(g, x, y, 1, 18 + h(i + 3) * 26, i % 3 ? '#ffd27a' : '#ffffff');
-    }
-    g.globalAlpha = 1;
-  }
-  // l'explosion de la sortie : un éclair, des anneaux de choc
-  if (age >= 0) {
-    for (let k = 0; k < 3; k++) {
-      g.globalAlpha = clamp01(1 - age / 0.2) * 0.8;
-      g.strokeStyle = k === 1 ? '#ffb24a' : '#ffffff';
-      g.lineWidth = 3;
-      g.beginPath();
-      g.arc(cx, H * 0.6 - 30, age * (900 + k * 400), 0, Math.PI * 2);
-      g.stroke();
-    }
-    g.globalAlpha = clamp01(age / 0.2);
-    g.fillStyle = '#fffbe0';
-    g.fillRect(0, 0, W, H);
-    g.globalAlpha = 1;
-  }
+  // la balle et sa traînée, à l'échelle de l'écran : elle reste lisible à tous les zooms
+  const surEcran = (q: number): [number, number] => {
+    const y = -R + 2 * R * Math.max(0, avancee(t - q));
+    const X = cx - Math.sin(tour) * y - ancreX;
+    const Y = cy + Math.cos(tour) * y - ancreY;
+    return [ancreX + sx + X * zoom, cibleY + sy + Y * zoom];
+  };
+  if (s < 1 && t > DEPART - 0.1) comete(g, surEcran, 3.5 + 4.5 * poursuite, t, FLAMMES[2]!, 0.22);
+  if (t > POURSUITE && age < 0) traitsRadiaux(g, W, H, W / 2, H * 0.62, t, poursuite, '#ffd27a');
+  if (age >= 0) sortie(g, W, H, age, zoom, t);
 }
 
-/** La Terre en coupe, dans son repère (centre à l'origine) : les couches, la surface, le court en haut, le volcan en bas. */
-function terre(g: CanvasRenderingContext2D, R: number, t: number, entree: number): void {
-  g.globalAlpha = entree * 0.25;
-  g.fillStyle = '#6aa8ff';
+function globeCoupe(g: CanvasRenderingContext2D, R: number, t: number, age: number): void {
+  g.globalAlpha = 0.3;
+  g.fillStyle = '#5fa0ff';
   g.beginPath();
-  g.arc(0, 0, R + 6, 0, Math.PI * 2);
+  g.arc(0, 0, R + 5, 0, Math.PI * 2);
   g.fill();
-  g.globalAlpha = entree;
-  for (const [r, c] of COUCHES) {
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(0, 0, R * r, 0, Math.PI * 2);
-    g.fill();
+  g.globalAlpha = 1;
+  g.drawImage(terre(R * 2), -R, -R, R * 2, R * 2);
+  // le noyau bat comme un cœur, des bulles de magma remontent
+  const bat = Math.max(0, Math.sin(t * 11)) ** 3;
+  g.globalAlpha = 0.5 + 0.5 * bat;
+  disque(g, 0, 0, Math.round(R * (0.11 + 0.05 * bat)), '#ffffff');
+  for (let i = 0; i < 16; i++) {
+    const vie = (t * 0.7 + h(i + 20)) % 1;
+    const a = h(i) * Math.PI * 2 + vie * 0.5;
+    const d = R * (0.25 + 0.55 * vie);
+    g.globalAlpha = 1 - vie;
+    disque(g, Math.cos(a) * d, Math.sin(a) * d, 1, vie < 0.5 ? '#fff2b0' : '#ffb04a');
   }
-  // le noyau bat
-  g.globalAlpha = entree * (0.35 + 0.25 * Math.sin(t * 9));
-  g.fillStyle = '#ffffff';
-  g.beginPath();
-  g.arc(0, 0, R * 0.14, 0, Math.PI * 2);
-  g.fill();
-  g.globalAlpha = entree;
-  // la surface : mers et terres, sur le bord
-  g.lineWidth = 3;
-  g.strokeStyle = '#1d4fb0';
-  g.beginPath();
-  g.arc(0, 0, R - 1, 0, Math.PI * 2);
-  g.stroke();
-  for (let i = 0; i < 10; i++) {
-    const a = h(i + 30) * Math.PI * 2;
-    g.strokeStyle = '#3e9a4a';
-    g.beginPath();
-    g.arc(0, 0, R - 1, a, a + 0.15 + h(i) * 0.3);
-    g.stroke();
+  g.globalAlpha = 1;
+  fossiles(g, R);
+  // le court, en haut, entre ses gradins
+  px(g, -13, -R - 5, 4, 6, '#5a4a6a');
+  px(g, 9, -R - 5, 4, 6, '#5a4a6a');
+  px(g, -9, -R - 2, 18, 3, '#2a6be0');
+  px(g, -9, -R - 2, 18, 1, '#ffffff');
+  px(g, 0, -R - 5, 1, 4, '#ffffff');
+  // le volcan, en bas, sa cheminée déjà rouge
+  const chaud = clamp01((t - 1.7) / 0.5);
+  for (let i = 0; i < 16; i++) {
+    const l = 17 - i * 0.85;
+    px(g, -l, R - 3 + i, Math.round(l * 2), 1, i % 3 ? '#4a3230' : '#5c4038');
+    px(g, l - 4, R - 3 + i, 4, 1, '#2e2024');
+    g.globalAlpha = chaud;
+    px(g, -1 - (i > 11 ? 1 : 0), R - 3 + i, i > 11 ? 5 : 3, 1, i % 4 ? '#ff6a1a' : '#ffd27a');
+    g.globalAlpha = 1;
   }
-  // le court, en haut ; le volcan, en bas (pointe vers l'extérieur)
-  px(g, -7, -R - 3, 14, 4, '#2a6bd8');
-  px(g, -7, -R - 3, 14, 1, '#ffffff');
-  px(g, -1, -R - 4, 1, 5, '#ffffff');
-  g.fillStyle = '#2a1e18';
-  g.beginPath();
-  g.moveTo(-16, R - 2);
-  g.lineTo(16, R - 2);
-  g.lineTo(5, R + 13);
-  g.lineTo(-5, R + 13);
-  g.closePath();
-  g.fill();
-  px(g, -4, R + 11, 8, 2, t > ARRIVEE - 0.25 ? '#ffb24a' : '#5a1a10');
+  if (age < 0)
+    for (let i = 0; i < 5; i++)
+      disque(g, Math.sin(t * 3 + i) * 2 + i, R + 15 + i * 3, 2 + (i >> 1), i % 2 ? '#5a4a58' : '#7a6a78');
+}
+
+/** La sortie : la montagne explose, la balle jaillit vers nous. */
+function sortie(
+  g: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  age: number,
+  zoom: number,
+  t: number,
+): void {
+  const x = W / 2;
+  const y = H * 0.62 - 13 * zoom;
+  anneauChoc(g, x, y, age * 1300, 0.6, age / 0.22, '#ffffff', 8);
+  anneauChoc(g, x, y, age * 800, 0.6, age / 0.24, '#ffc83a', 7);
+  explosion(g, x, y, age + 0.06, 70, 0.6, 9);
+  gravats(g, x, y, age, {
+    n: 60,
+    v: 700,
+    g0: 500,
+    c: ['#ffc83a', '#5a4038', '#ff8a1a', '#2e2024'],
+    taille: 6,
+  });
+  comete(g, (q) => [x, y - Math.max(0, age - q) * 700], 9, t, FLAMMES[2]!, 0.12);
+  // le blanc monte, et la scène suivante en sort
+  g.globalAlpha = clamp01((age - 0.08) / 0.12);
+  px(g, 0, 0, W, H, '#fffbe0');
+  g.globalAlpha = 1;
 }

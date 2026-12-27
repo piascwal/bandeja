@@ -1,5 +1,6 @@
 import { C, EQUIPES } from './palette';
 import type { Equipe } from '@core/types';
+import { DEPART_S, type DepartSuper } from './depart-super';
 import { FinaleSuper, minutage } from './finale-super';
 import type { Onde } from './impacts';
 
@@ -70,6 +71,8 @@ export class Effets {
   banniere: Banniere | null = null;
   /** la fin spectaculaire d'un super coup */
   readonly finale = new FinaleSuper();
+  /** l'apparition du frappeur d'un super coup, en grand */
+  depart: DepartSuper | null = null;
   decals: Decal[] = [];
   private bandeau: BandeauEnAttente | null = null;
   /** excitation de la foule (0 → 1), qui la fait sauter */
@@ -82,6 +85,7 @@ export class Effets {
     this.gel = 0;
     this.coupCamera.k = 0;
     this.banniere = null;
+    this.depart = null;
     this.decals = [];
     this.bandeau = null;
     this.finale.reinitialise();
@@ -202,6 +206,10 @@ export class Effets {
     if (this.banniere) {
       this.banniere.vie -= dt;
       if (this.banniere.vie <= 0) this.banniere = null;
+    }
+    if (this.depart) {
+      this.depart.t += dt;
+      if (this.depart.t >= DEPART_S || this.finale.actif) this.depart = null;
     }
     this.excite = Math.max(0, this.excite - dt / 3);
     this.finale.maj(dt);

@@ -1,7 +1,10 @@
-import { FINALE_FIN_S, LUNE_FIN_S, VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
-import { clamp01, h, melange } from './finale-outils';
+import { comete, FLAMMES } from './finale-balle';
+import { anneauChoc, explosion, gravats, rayons, volutes } from './finale-feu';
 import { type Attitude, oiseaux, personnage, surpris } from './finale-foule';
-import { C, COULEURS_SUPER } from './palette';
+import { clamp01, freine, h, tremble } from './finale-outils';
+import { decorPise, tour } from './finale-pise-decor';
+import { VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
+import { traversee } from './finale-voyage';
 import { px } from './primitives';
 import type { Vue } from './vue';
 
@@ -13,7 +16,7 @@ import type { Vue } from './vue';
  * puis deux d'entre eux prennent la pose : ils « retiennent » la tour.
  */
 const IMPACT = 0.5; // la balle frappe la tour (temps depuis le début du plan)
-const PENCHE = 0.16; // l'inclinaison finale (rad) : exagérée, pour qu'on la voie bien
+const PENCHE = 0.19; // l'inclinaison finale (rad) : exagérée, pour qu'on la voie bien
 const HAUT_IMPACT = 0.72; // où la balle frappe, en fraction de la hauteur de la tour
 
 /** L'inclinaison de la tour à ce temps : droite, puis elle part, dépasse et oscille avant de se poser. */
@@ -27,134 +30,111 @@ export function pise(v: Vue, f: FinaleSuper): void {
   const { g, W, H } = v;
   const tau = f.t - VOYAGE_FIN_S;
   const age = tau - IMPACT;
-  const fondu = f.t > LUNE_FIN_S ? clamp01(1 - (f.t - LUNE_FIN_S) / (FINALE_FIN_S - LUNE_FIN_S)) : 1;
-  const secousse = age >= 0 ? 5 * (1 - clamp01(age / 0.4)) : 0;
-  g.globalAlpha = fondu;
-  for (let y = 0; y < H; y += 4) {
-    g.fillStyle = melange('#4a9cff', '#cfe8ff', y / H);
-    g.fillRect(0, y, W, 4);
-  }
-  g.save();
-  g.translate(
-    Math.round((h(Math.floor(f.t * 50)) - 0.5) * secousse * 2),
-    Math.round((h(Math.floor(f.t * 50) + 5) - 0.5) * secousse * 2),
-  );
   const sol = Math.round(H * 0.8);
-  for (let i = 0; i < 4; i++)
-    px(g, ((h(i) * W + tau * 8) % (W + 60)) - 30, H * (0.1 + h(i + 4) * 0.25), 40, 6, '#ffffff');
-  // le Duomo, à gauche, et la pelouse
-  px(g, W * 0.06, sol - 34, W * 0.28, 34, '#efe8d8');
-  px(g, W * 0.06, sol - 34, W * 0.28, 3, '#fffaf0');
-  for (let i = 0; i < 9; i++) px(g, W * 0.08 + i * W * 0.029, sol - 26, 3, 14, '#b8ab90');
-  g.fillStyle = '#efe8d8';
-  g.beginPath();
-  g.arc(W * 0.2, sol - 34, 14, Math.PI, 0);
-  g.fill();
-  px(g, 0, sol, W, H - sol, '#3e9a4a');
-  px(g, 0, sol, W, 2, '#5ab866');
-  px(g, W * 0.4, sol + 8, W * 0.6, 5, '#e8e0cc');
-  // la tour, dessinée droite puis tournée autour de son pied
   const pied = W * 0.62;
-  const Ht = Math.round(H * 0.6);
-  const lt = Math.round(Ht * 0.24);
-  const ang = inclinaisonPise(tau);
-  g.save();
-  g.translate(pied + lt / 2, sol);
-  g.rotate(ang);
-  tour(g, lt, Ht);
-  g.restore();
-  // la poussière au pied, quand le sol cède
-  if (age >= 0)
-    for (let i = 0; i < 30; i++) {
-      const a = Math.PI + h(i + 300) * Math.PI;
-      const d = (10 + h(i + 310) * 40) * Math.sqrt(clamp01(age / 0.8));
-      g.globalAlpha = fondu * 0.7 * (1 - clamp01(age / 1.1));
-      px(g, pied + lt + Math.cos(a) * d, sol + Math.sin(a) * d * 0.4, 4, 3, '#d8cfb8');
-    }
-  g.globalAlpha = fondu;
-  oiseaux(g, W * 0.48, sol + 16, 7, age < 0 ? -1 : age, f.t);
-  foule(g, W, sol, tau, age, f.t, (H / 200) * 1.5);
-  // la balle : du ciel en haut à gauche jusqu'au flanc de la tour, puis elle rebondit et repart
+  const ht = Math.round(H * 0.64);
+  const large = Math.round(ht * 0.27);
   const ix = pied;
-  const iy = sol - Ht * HAUT_IMPACT;
-  const couleur = COULEURS_SUPER[4]!;
+  const iy = sol - ht * HAUT_IMPACT;
+  // au choc, la caméra bondit vers la tour
+  const [sx, sy] = tremble(f.t, age < 0 ? 0 : 8 * (1 - clamp01(age / 0.45)));
+  const coup = age < 0 ? 0 : 0.14 * (1 - freine(age / 0.45));
+  g.translate(ix + sx, iy + sy);
+  g.scale(1 + coup, 1 + coup);
+  g.translate(-ix, -iy);
+  decorPise(g, W, H, sol, f.t);
+  // l'ombre de la tour sur la pelouse, puis la tour, tournée autour de son pied
+  const ang = inclinaisonPise(tau);
+  for (let i = 0; i < 13; i++)
+    px(g, pied - 8 - i * 7, sol + 3 + i, large + 10, 1, i % 2 ? '#1f7038' : '#2a7a3c');
+  g.save();
+  g.translate(Math.round(pied + large / 2), sol + 3);
+  g.rotate(ang);
+  const im = tour(large, ht);
+  g.drawImage(im, Math.round(-im.width / 2), -im.height);
+  if (age >= 0) fissures(g, large, ht);
+  g.restore();
+  if (age >= 0) {
+    volutes(g, pied + large * 0.7, sol + 5, f.t, {
+      n: 20,
+      large: 110,
+      haut: 20,
+      r: 8,
+      clair: '#fff6e4',
+      sombre: '#c8b89a',
+      force: clamp01(age * 6) * clamp01(1.5 - age * 1.1),
+    });
+    gravats(g, pied + large, sol, age, {
+      n: 26,
+      v: 130,
+      g0: 420,
+      c: ['#46a44a', '#6a4a34', '#8a6a4a'],
+      sol: sol + 12,
+      graine: 70,
+    });
+  }
+  oiseaux(g, W * 0.48, sol + 16, 12, age < 0 ? -1 : age, f.t);
+  foule(g, W, sol, tau, age, f.t, Math.max(1, Math.round((H / 200) * 1.5)));
+  // la balle : du ciel en haut à gauche jusqu'au flanc de la tour, puis elle rebondit et repart
   const pos = (t: number): [number, number] => {
     if (t <= IMPACT) {
-      const k = t / IMPACT;
-      return [-20 + (ix + 20) * k, H * 0.05 + (iy - H * 0.05) * k * k];
+      const k = Math.max(-0.4, t / IMPACT);
+      return [-20 + (ix + 20) * k, H * 0.02 + (iy - H * 0.02) * k * Math.abs(k)];
     }
     const a = t - IMPACT;
-    return [ix - a * 280, iy - a * 240 + a * a * 60];
+    return [ix - a * 300, iy - a * 250 + a * a * 60];
   };
-  for (let i = 20; i >= 0; i--) {
-    const t = Math.max(0, tau - i * 0.012);
-    if (age >= 0 && t < IMPACT) continue;
-    const [x, y] = pos(t);
-    const k = 1 - i / 20;
-    g.globalAlpha = fondu * (i === 0 ? 1 : 0.2 + 0.6 * k);
-    const s = i === 0 ? 6 : Math.round(1 + 4 * k);
-    if (i === 0) {
-      px(g, x - 3, y - 3, 6, 6, C.contour);
-      px(g, x - 2, y - 2, 4, 4, C.balle);
-    } else px(g, x - s / 2, y - s / 2, s, s, k > 0.7 ? '#ffffff' : couleur);
+  if (age >= 0) {
+    rayons(g, ix, iy, 150, f.t, '#ffffff', 0.7 * clamp01(1 - age / 0.3));
+    anneauChoc(g, ix, iy, 8 + age * 330, 0.8, age / 0.5, '#ffffff', 6);
+    anneauChoc(g, ix, iy, 5 + age * 200, 0.8, age / 0.6, '#ffd27a', 5);
+    explosion(g, ix, iy, age, 26, 0.5, 3, ['#ffffff', '#fff6e0', '#ffe0a0', '#ece2cc', '#cdbfa4', '#a08e7c']);
+    gravats(g, ix, iy, age, {
+      n: 60,
+      v: 230,
+      g0: 460,
+      c: ['#fffaf0', '#cdbfa4', '#a08e7c'],
+      sol: sol + 16,
+      vie: 1.6,
+      taille: 6,
+    });
   }
-  // l'éclat de l'impact : éclats de marbre et étoile blanche
-  if (age >= 0 && age < 0.5) {
-    for (let i = 0; i < 18; i++) {
-      const a = h(i + 400) * Math.PI * 2;
-      const d = age * (60 + h(i + 410) * 120);
-      g.globalAlpha = fondu * (1 - age / 0.5);
-      px(
-        g,
-        ix + Math.cos(a) * d,
-        iy + Math.sin(a) * d + age * age * 200,
-        2,
-        2,
-        i % 3 ? '#efe8d8' : '#ffffff',
-      );
-    }
-    g.globalAlpha = fondu * (1 - age / 0.25);
-    px(g, ix - 12, iy - 1, 24, 3, '#ffffff');
-    px(g, ix - 1, iy - 12, 3, 24, '#ffffff');
+  // après le rebond, la queue ne retraverse pas la tour
+  if (age < 1)
+    comete(g, (q) => pos(age >= 0 ? Math.max(IMPACT, tau - q) : tau - q), 7, f.t, FLAMMES[4]!, 0.2);
+  if (age >= 0 && age < 0.05) {
+    g.globalAlpha = 0.95;
+    px(g, -W, -H, W * 3, H * 3, '#ffffff');
+    g.globalAlpha = 1;
   }
-  g.restore();
-  if (age >= 0 && age < 0.12) {
-    g.globalAlpha = (1 - age / 0.12) * fondu;
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, W, H);
-  }
-  // le blanc de l'arrivée (fin de la plongée du voyage)
-  if (tau < 0.2) {
-    g.globalAlpha = 1 - tau / 0.2;
-    g.fillStyle = '#ffffff';
-    g.fillRect(0, 0, W, H);
-  }
-  g.globalAlpha = 1;
+  // les flashs des photographes, quand la pose est prise
+  if (age > 0.95) flash(g, W * 0.92, sol + 12, (age - 0.95) % 0.4);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  traversee(g, W, H, 1 - tau / 0.28, 1);
 }
 
-/** La tour, droite, son pied en (0, 0) : le socle, six galeries d'arcades, le clocher plus étroit. */
-function tour(g: CanvasRenderingContext2D, l: number, Ht: number): void {
-  const x0 = -l / 2;
-  const etage = Ht / 8.4;
-  px(g, x0, -Ht + etage * 0.9, l, Ht - etage * 0.9, '#efe8d8');
-  px(g, x0 + l * 0.7, -Ht + etage * 0.9, l * 0.3, Ht - etage * 0.9, '#d6cbb0'); // le côté à l'ombre
-  for (let n = 0; n < 8; n++) {
-    const y = -etage * (n + 1);
-    px(g, x0 - 1, y, l + 2, 2, '#fffaf0'); // la corniche de l'étage
-    const arcades = n === 0 ? 3 : 5;
-    for (let i = 0; i < arcades; i++) {
-      const ax = x0 + 2 + ((l - 4) * (i + 0.5)) / arcades - 1;
-      const sombre = n === 0 ? '#c9bea4' : '#8f8268';
-      px(g, ax, y + 4, 2, etage - 6, sombre);
+/** Le marbre éclaté à l'endroit du choc. */
+function fissures(g: CanvasRenderingContext2D, l: number, ht: number): void {
+  const y = -ht * HAUT_IMPACT;
+  const x = -l / 2;
+  px(g, x, y - 5, 4, 11, '#4a3c44');
+  px(g, x + 3, y - 3, 3, 7, '#6a5650');
+  for (let n = 0; n < 4; n++) {
+    let py = y;
+    for (let i = 0; i < 15 - n; i++) {
+      py += (n - 1.5) * 0.9 + (h(i + n * 20) - 0.5) * 2;
+      px(g, x + 5 + i, py, 1, 1, '#4a3c44');
     }
   }
-  // le clocher, plus étroit
-  const lc = l * 0.7;
-  px(g, -lc / 2, -Ht, lc, etage * 0.9, '#efe8d8');
-  px(g, -lc / 2 - 1, -Ht, lc + 2, 2, '#fffaf0');
-  for (let i = 0; i < 3; i++)
-    px(g, -lc / 2 + 2 + ((lc - 4) * (i + 0.5)) / 3 - 1, -Ht + 4, 2, etage * 0.9 - 6, '#8f8268');
-  px(g, x0 - 2, -3, l + 4, 3, '#cfc4ab'); // le socle
+}
+
+/** Un flash d'appareil photo : une étoile blanche, brève. */
+function flash(g: CanvasRenderingContext2D, x: number, y: number, t: number): void {
+  const r = Math.round(12 * clamp01(1 - t / 0.14));
+  if (r <= 0) return;
+  px(g, x - r, y, r * 2 + 1, 1, '#ffffff');
+  px(g, x, y - r, 1, r * 2 + 1, '#ffffff');
+  px(g, x - r / 3, y - r / 3, (r * 2) / 3 + 1, (r * 2) / 3 + 1, '#ffffff');
 }
 
 /**

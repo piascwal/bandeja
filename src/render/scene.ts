@@ -5,6 +5,7 @@ import { BONUS_PORTEE, cibleCoup, coupPrevu, viseServ } from '@core/humain';
 import { cibleService } from '@core/service';
 import type { Joueur, Partie } from '@core/types';
 import { auraJoueur } from './aura';
+import { dessineCharge } from './charge-super';
 import { dessineDecals } from './decals';
 import { dessineBalle, ombre, ombreBalle } from './balle-render';
 import type { Decor } from './decor';
@@ -60,14 +61,17 @@ export function dessineScene(v: Vue, sc: Scene): void {
   ombreBalle(v, jeu);
   if (hum && sc.enJeu) anneauJoueur(v, jeu, hum);
 
+  const joueur = (s: Joueur) => {
+    const planche = sc.planches[s.id];
+    if (planche) dessineAnime(v, jeu, s, planche, sc.vueJoueurs);
+    else dessineJoueur(v, jeu, s, sc.sprites[s.eq], sc.vueJoueurs);
+  };
   // du fond vers l'avant
   const liste = jeu.joueurs.map((s) => ({
     y: s.y,
     f: () => {
       if (sc.enMatch) auraJoueur(v, jeu, s);
-      const planche = sc.planches[s.id];
-      if (planche) dessineAnime(v, jeu, s, planche, sc.vueJoueurs);
-      else dessineJoueur(v, jeu, s, sc.sprites[s.eq], sc.vueJoueurs);
+      joueur(s);
     },
   }));
   liste.push({ y: clamp(b.y, 0, LARG) + 0.01, f: () => dessineBalle(v, jeu) });
@@ -81,6 +85,7 @@ export function dessineScene(v: Vue, sc: Scene): void {
   }
   g.globalAlpha = 1;
   g.drawImage(decor.devant, 0, 0);
+  dessineCharge(v, jeu, joueur, () => dessineBalle(v, jeu));
 
   if (hum && sc.enMatch) aidesJoueur(v, jeu, hum);
   // en réseau, une flèche rouge repère chaque autre humain
