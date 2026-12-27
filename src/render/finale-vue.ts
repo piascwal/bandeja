@@ -1,106 +1,96 @@
-import { ASCENSION_FIN_S, CHOC_S, VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
-import { clamp01, h, melange } from './finale-outils';
-import { lune } from './lune';
-import { orbite } from './finale-orbite';
+import { ascension } from './finale-ascension';
 import { erreur } from './finale-erreur';
+import { traitsRadiaux } from './finale-feu';
+import { CRATERE_LUNE, lune } from './finale-lune';
+import { orbite } from './finale-orbite';
+import { clamp01, freine, h } from './finale-outils';
 import { pise } from './finale-pise';
 import { sphinx } from './finale-sphinx';
+import { ASCENSION_FIN_S, CHOC_S, minutage, VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
 import { titanic } from './finale-titanic';
-import { voyage } from './finale-voyage';
+import { surToile } from './finale-toile';
 import { volcan } from './finale-volcan';
+import { voyage } from './finale-voyage';
 import { C, COULEURS_SUPER } from './palette';
 import { px } from './primitives';
 import { boutonPasser, LARGEUR_PASSER, type ZoneBouton } from './ui';
 import type { Vue } from './vue';
 
-/**
- * Un filtre de particules par-dessus tout l'écran pendant le choc et la montée :
- * braises qui montent, voile coloré, bords qui rougeoient.
- */
-function filtre(v: Vue, f: FinaleSuper): void {
+const OUVERTURE_S = 0.2;
+/** L'iris se referme d'abord sur la vedette de la scène, s'y arrête un instant, puis se ferme tout à fait. */
+const RAYON_ARRET = 0.17;
+/** Où il se referme (fractions de l'écran), pour chaque super coup. */
+const VEDETTES: readonly (readonly [number, number])[] = [
+  [0.5, 0.5],
+  [CRATERE_LUNE.x, CRATERE_LUNE.y - 0.04],
+  [0.5, 0.2],
+  [0.4, 0.45],
+  [0.66, 0.45],
+  [0.5, 0.52],
+  [0.68, 0.45],
+  [0.5, 0.5],
+];
+
+/** Le choc au sol, encore sur la piste : des braises montent, les bords rougeoient, tout converge vers l'impact. */
+function choc(v: Vue, f: FinaleSuper): void {
   const { g, W, H } = v;
-  const k = f.t < 0.4 ? 1 : clamp01(1 - (f.t - 0.4) / 1.2);
-  if (k <= 0) return;
+  if (f.t >= CHOC_S + OUVERTURE_S) return;
   const couleur = COULEURS_SUPER[f.variante] ?? C.or;
-  g.globalAlpha = 0.14 * k;
-  g.fillStyle = couleur;
-  g.fillRect(0, 0, W, H);
-  g.globalAlpha = 0.3 * k;
-  px(g, 0, 0, W, 4, couleur);
-  px(g, 0, H - 4, W, 4, couleur);
-  px(g, 0, 0, 4, H, couleur);
-  px(g, W - 4, 0, 4, H, couleur);
-  for (let i = 0; i < 110; i++) {
-    const vitesse = 50 + h(i * 3 + 1) * 170;
-    const x = h(i * 3) * W + Math.sin(f.t * 3 + i) * 3;
-    const y = H + 8 - ((f.t * vitesse + h(i * 3 + 2) * H * 1.2) % (H + 16));
-    g.globalAlpha = (0.35 + 0.65 * h(i + f.t * 8 + 9) * (i % 3 === 0 ? 1 : 0.7)) * k;
-    const taille = i % 5 === 0 ? 3 : i % 2 ? 2 : 1;
-    const c = i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? C.or : couleur;
-    px(g, x, y, taille, taille, c);
+  const k = 1 - freine(f.t / CHOC_S) * 0.5;
+  for (let i = 0; i < 9; i++) {
+    g.globalAlpha = 0.34 * k * (1 - i / 9);
+    px(g, i * 3, i * 3, W - i * 6, 3, couleur);
+    px(g, i * 3, H - 3 - i * 3, W - i * 6, 3, couleur);
+    px(g, i * 3, i * 3 + 3, 3, H - i * 6 - 6, couleur);
+    px(g, W - 3 - i * 3, i * 3 + 3, 3, H - i * 6 - 6, couleur);
+  }
+  traitsRadiaux(g, W, H, f.x, f.y, f.t, k, '#ffffff');
+  for (let i = 0; i < 70; i++) {
+    const vie = (f.t * (0.8 + h(i + 1)) + h(i * 3)) % 1;
+    g.globalAlpha = 1 - vie;
+    const taille = i % 6 === 0 ? 3 : i % 2 ? 2 : 1;
+    const x = f.x + (h(i * 3 + 2) - 0.5) * W * (0.25 + vie * 0.9);
+    px(
+      g,
+      x,
+      f.y - vie * (60 + 150 * h(i + 9)),
+      taille,
+      taille,
+      i % 4 === 0 ? '#ffffff' : i % 4 === 1 ? C.or : couleur,
+    );
   }
   g.globalAlpha = 1;
 }
 
-/** Le ciel qui s'assombrit, les étoiles, les nuages qui défilent et la balle qui monte en traînant le feu. */
-function ascension(v: Vue, f: FinaleSuper): void {
-  const { g, W, H } = v;
-  const p = clamp01((f.t - CHOC_S) / (ASCENSION_FIN_S - CHOC_S));
-  const entree = clamp01((f.t - CHOC_S) / 0.3);
-  const couleur = COULEURS_SUPER[f.variante] ?? C.or;
-  g.globalAlpha = entree;
-  for (let y = 0; y < H; y += 6) {
-    const niveau = y / H; // 0 en haut, 1 en bas
-    g.fillStyle = melange('#000000', '#16408a', clamp01(niveau * (1.4 - p * 1.1)));
-    g.fillRect(0, y, W, 6);
-  }
-  if (p > 0.35) {
-    for (let i = 0; i < 50; i++) {
-      g.globalAlpha = entree * clamp01((p - 0.35) * 2) * (0.4 + 0.6 * h(i + Math.floor(f.t * 6)));
-      px(g, h(i) * W, h(i + 77) * H * 0.9, i % 7 === 0 ? 2 : 1, i % 7 === 0 ? 2 : 1, '#ffffff');
-    }
-  }
-  // des nuages qui défilent vers le bas, de plus en plus vite
-  for (let i = 0; i < 8; i++) {
-    const y = ((f.t * (90 + i * 30) + h(i) * H) % (H + 30)) - 10;
-    g.globalAlpha = entree * (1 - p) * 0.5;
-    px(g, h(i + 20) * W, y, 26 + h(i + 5) * 30, 5, '#cfe4ff');
-  }
-  // les lignes de vitesse
-  for (let i = 0; i < 18; i++) {
-    const x = h(i + 40) * W;
-    const y = ((f.t * 600 + h(i) * H) % (H + 40)) - 20;
-    g.globalAlpha = entree * 0.55;
-    px(g, x, y, 1, 14 + h(i + 3) * 18, '#ffffff');
-  }
-  // la balle : elle accélère en montant, avec sa traînée de feu
-  // elle garde le cap pris au rebond : elle penche du côté où elle partait (30° au plus)
-  const depart = Math.max(W * 0.25, Math.min(W * 0.75, f.x));
-  const pos = (q: number): [number, number] => {
-    const montee = q * q * H * 1.25;
-    return [depart + f.cap * 0.58 * montee, H * 0.95 - montee];
-  };
-  for (let i = 30; i >= 1; i--) {
-    const q = Math.max(0, p - i * 0.012);
-    const [x, y] = pos(q);
-    const t = 1 - i / 30;
-    g.globalAlpha = entree * (0.15 + 0.7 * t);
-    const taille = Math.round(2 + 6 * t);
-    px(g, x - taille / 2, y - taille / 2 + 4, taille, taille, t < 0.4 ? couleur : t < 0.8 ? C.or : '#ffffff');
-  }
-  const [bx, by] = pos(p);
-  g.globalAlpha = entree * 0.5;
-  px(g, bx - 8, by - 8, 16, 16, couleur);
-  g.globalAlpha = entree;
-  px(g, bx - 3, by - 3, 6, 6, C.contour);
-  px(g, bx - 2, by - 2, 4, 4, C.balle);
-  g.globalAlpha = 1;
+/** La scène à montrer à cet instant. */
+export function plan(f: FinaleSuper): (v: Vue, f: FinaleSuper) => void {
+  if (f.variante === 2) return volcan;
+  if (f.variante >= 4 && f.variante <= 6)
+    return f.t >= VOYAGE_FIN_S ? [pise, sphinx, titanic][f.variante - 4]! : voyage;
+  if (f.t >= ASCENSION_FIN_S) return f.variante === 3 ? orbite : lune;
+  return ascension;
+}
+
+/** L'iris de la scène : il s'ouvre depuis l'impact, et se referme sur la vedette. */
+export function iris(f: FinaleSuper, W: number, H: number): { x: number; y: number; r: number } {
+  const plein = Math.hypot(W, H);
+  const m = minutage(f.variante);
+  if (f.t <= m.fondu) return { x: f.x, y: f.y, r: plein * clamp01((f.t - CHOC_S) / OUVERTURE_S) ** 1.6 };
+  const [x, y] = VEDETTES[f.variante] ?? VEDETTES[0]!;
+  const k = clamp01((f.t - m.fondu) / (m.fin - m.fondu));
+  const arret = H * RAYON_ARRET;
+  const r =
+    k < 0.45
+      ? arret + (plein - arret) * (1 - freine(k / 0.45))
+      : k < 0.75
+        ? arret
+        : arret * (1 - (k - 0.75) / 0.25);
+  return { x: W * x, y: H * y, r };
 }
 
 /**
- * Le bandeau de la fin d'un super coup : les temps (choc, montée ou voyage, scène de la variante)
- * et le filtre de particules. Renvoie vrai si l'écran est caché par une scène
- * plein cadre ; le bouton PASSER passe la scène.
+ * La fin d'un super coup : le choc sur la piste, la montée ou le voyage, puis la scène de la variante. Seul le
+ * bouton PASSER la coupe (en réseau, il faut que tous les joueurs l'aient touché).
  */
 export function dessineFinale(
   v: Vue,
@@ -111,21 +101,14 @@ export function dessineFinale(
 ): void {
   if (!f.actif) return;
   const { g, W, H } = v;
-  // le volcan plonge dans la Terre au lieu de monter ; l'orbite monte comme la lune puis tourne autour de la Terre ;
-  // Pise, le Sphinx et le Titanic partent en voyage au-dessus de la Terre, puis arrivent sur leur destination ;
-  // l'erreur 404 reste sur l'écran du jeu : la balle vient fissurer la vitre de la caméra
-  const voyageur = f.variante >= 4 && f.variante <= 6;
-  if (f.variante === 2 && f.t >= CHOC_S) volcan(v, f);
-  else if (f.variante === 7 && f.t >= CHOC_S) erreur(v, f);
-  else if (voyageur && f.t >= VOYAGE_FIN_S) [pise, sphinx, titanic][f.variante - 4]!(v, f);
-  else if (voyageur && f.t >= CHOC_S) voyage(v, f);
-  else if (f.t >= ASCENSION_FIN_S) (f.variante === 3 ? orbite : lune)(v, f);
-  else if (f.t >= CHOC_S) ascension(v, f);
-  filtre(v, f);
-  // la barre noire de cinéma, en haut et en bas
-  g.fillStyle = '#000';
-  g.fillRect(0, 0, W, 6);
-  g.fillRect(0, H - 6, W, 6);
-  // seul le bouton PASSER coupe la scène (en réseau, il faut que tous les joueurs l'aient touché)
+  choc(v, f);
+  // l'erreur 404 reste sur l'image du jeu : la balle vient fissurer la vitre de la caméra
+  if (f.t >= CHOC_S)
+    if (f.variante === 7) erreur(v, f);
+    else surToile(v, f, { ...iris(f, W, H), c: COULEURS_SUPER[f.variante] ?? C.or }, plan(f));
+  // les barres noires du cinéma, qui se retirent avec l'iris
+  const b = Math.round(9 * clamp01(f.t / 0.3) * clamp01((minutage(f.variante).fin - f.t) / 0.3));
+  px(g, 0, 0, W, b, '#000000');
+  px(g, 0, H - b, W, b, '#000000');
   boutonPasser(g, zones, W - LARGEUR_PASSER - 6, H - 28, onPasse, attend);
 }

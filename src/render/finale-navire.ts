@@ -1,4 +1,5 @@
-import { canvas, px } from './primitives';
+import { patine } from './finale-outils';
+import { px } from './primitives';
 
 /**
  * Les décors de la scène du Titanic : le paquebot (dessiné une fois dans une image, puis découpé et incliné
@@ -20,7 +21,12 @@ export function navire(W: number): Navire {
   if (memo && memo.L === L) return memo;
   const haut = Math.ceil(L * 0.43) + 2;
   const tirant = Math.ceil(L * 0.05) + 1;
-  const [img, g] = canvas(L + 2, haut + tirant);
+  const img = patine('navire', L + 2, haut + tirant, (g) => peintNavire(g, L, haut, tirant), 0.8);
+  memo = { img, L, haut, tirant };
+  return memo;
+}
+
+function peintNavire(g: CanvasRenderingContext2D, L: number, haut: number, tirant: number): void {
   g.translate(0, haut);
   const f = (k: number) => Math.round(k * L);
   // la coque, puis la peinture rouge sous la flottaison
@@ -72,8 +78,15 @@ export function navire(W: number): Navire {
   px(g, f(0.85), -f(0.32), 1, f(0.21), '#cfcfcf');
   px(g, f(0.85) - 1, -f(0.27), 3, 2, '#8a8a99');
   px(g, f(0.12), -f(0.25), 1, f(0.14), '#cfcfcf');
-  memo = { img, L, haut, tirant };
-  return memo;
+  // les haubans et le grand pavois d'ampoules, d'un mât à l'autre
+  for (let i = 0; i < 40; i++) {
+    const k = i / 39;
+    const y =
+      -f(0.32) + f(0.07) * (1 - k) - Math.sin(k * Math.PI) * -f(0.02) - Math.sin(k * Math.PI) * f(0.14);
+    if (i % 2) px(g, f(0.12) + (f(0.85) - f(0.12)) * k, y, 1, 1, i % 4 === 1 ? '#ffe9a8' : '#ff9a6a');
+  }
+  // les canots de sauvetage
+  for (let x = 0.24; x < 0.72; x += 0.07) px(g, f(x), -f(0.225), f(0.045), 2, '#ffffff');
 }
 
 /** Le contour déchiré de la coque par où elle se casse : x (relatif à la cassure) selon la hauteur y. */
@@ -94,66 +107,127 @@ export function moitie(n: Navire, xb: number, cote: 'poupe' | 'proue'): Path2D {
   return p;
 }
 
-/** L'iceberg : sommet blanc, faces claires à gauche et sombres à droite, immergé en bleu. (cx, base) au pied. */
+/** L'iceberg : arêtes de glace éclairées par la lune, crevasses bleues, et sa masse sous l'eau. (cx, base) au pied. */
 export function glacon(g: CanvasRenderingContext2D, W: number, H: number, cx: number, base: number): void {
-  const pts = (l: [number, number][]) => {
-    const p = new Path2D();
-    l.forEach(([x, y], i) => (i ? p.lineTo(cx + x * W, base + y * H) : p.moveTo(cx + x * W, base + y * H)));
-    p.closePath();
-    return p;
+  const l = Math.round(W * 0.36);
+  const haut = Math.round(H * 0.36);
+  const pied = Math.round(H * 0.16);
+  const poly = (c: CanvasRenderingContext2D, pts: readonly (readonly [number, number])[], col: string) => {
+    c.fillStyle = col;
+    c.beginPath();
+    pts.forEach(([x, y]) => c.lineTo(l / 2 + x * l, haut + y * haut));
+    c.fill();
   };
-  g.globalAlpha = 0.4;
-  g.fillStyle = '#5ec0e8';
-  g.fill(
-    pts([
-      [-0.16, 0],
-      [-0.11, 0.1],
-      [-0.03, 0.15],
-      [0.07, 0.12],
-      [0.15, 0.05],
-      [0.17, 0],
-    ]),
+  const dessus = patine(
+    'glacon',
+    l,
+    haut,
+    (c) => {
+      poly(
+        c,
+        [
+          [-0.4, 0],
+          [-0.33, -0.2],
+          [-0.24, -0.34],
+          [-0.17, -0.58],
+          [-0.08, -0.72],
+          [0, -1],
+          [0.07, -0.8],
+          [0.15, -0.66],
+          [0.2, -0.42],
+          [0.3, -0.26],
+          [0.4, 0],
+        ],
+        '#cfe6f8',
+      );
+      poly(
+        c,
+        [
+          [-0.33, -0.2],
+          [-0.24, -0.34],
+          [-0.17, -0.58],
+          [-0.13, -0.3],
+          [-0.2, 0],
+          [-0.4, 0],
+        ],
+        '#eef8ff',
+      );
+      poly(
+        c,
+        [
+          [-0.08, -0.72],
+          [0, -1],
+          [0.01, -0.5],
+          [-0.06, 0],
+          [-0.2, 0],
+          [-0.13, -0.3],
+        ],
+        '#ffffff',
+      );
+      poly(
+        c,
+        [
+          [0, -1],
+          [0.07, -0.8],
+          [0.15, -0.66],
+          [0.11, -0.3],
+          [0.18, 0],
+          [0.04, 0],
+          [0.01, -0.5],
+        ],
+        '#9cc4e0',
+      );
+      poly(
+        c,
+        [
+          [0.15, -0.66],
+          [0.2, -0.42],
+          [0.3, -0.26],
+          [0.4, 0],
+          [0.18, 0],
+          [0.11, -0.3],
+        ],
+        '#6f9cc4',
+      );
+      poly(
+        c,
+        [
+          [-0.13, -0.3],
+          [-0.1, -0.12],
+          [-0.13, 0],
+          [-0.17, 0],
+        ],
+        '#7fb4dc',
+      );
+      poly(
+        c,
+        [
+          [0.24, -0.2],
+          [0.27, -0.08],
+          [0.25, 0],
+          [0.22, 0],
+        ],
+        '#4a78a8',
+      );
+    },
+    1.4,
   );
+  g.drawImage(dessus, Math.round(cx - l / 2), base - haut);
+  const dessous = patine('glacon-pied', l, pied, (c) => {
+    c.fillStyle = '#2a6a98';
+    c.beginPath();
+    for (const [x, y] of [
+      [0.05, 0],
+      [0.16, 0.6],
+      [0.36, 0.95],
+      [0.62, 0.8],
+      [0.84, 0.35],
+      [0.96, 0],
+    ] as const)
+      c.lineTo(x * l, y * pied);
+    c.fill();
+  });
+  g.globalAlpha = 0.55;
+  g.drawImage(dessous, Math.round(cx - l / 2), base);
   g.globalAlpha = 1;
-  const contour: [number, number][] = [
-    [-0.115, 0],
-    [-0.095, -0.06],
-    [-0.07, -0.12],
-    [-0.045, -0.19],
-    [-0.02, -0.28],
-    [0, -0.32],
-    [0.02, -0.25],
-    [0.05, -0.2],
-    [0.065, -0.14],
-    [0.09, -0.08],
-    [0.12, 0],
-  ];
-  g.fillStyle = '#d8ecfa';
-  g.fill(pts(contour));
-  g.fillStyle = '#f7fcff';
-  g.fill(
-    pts([
-      [-0.115, 0],
-      [-0.095, -0.06],
-      [-0.07, -0.12],
-      [-0.045, -0.19],
-      [-0.02, -0.28],
-      [0, -0.32],
-      [0, -0.12],
-      [-0.03, 0],
-    ]),
-  );
-  g.fillStyle = '#8fb6d0';
-  g.fill(
-    pts([
-      [0, -0.32],
-      [0.02, -0.25],
-      [0.05, -0.2],
-      [0.065, -0.14],
-      [0.09, -0.08],
-      [0.12, 0],
-      [0.03, 0],
-      [0, -0.12],
-    ]),
-  );
 }

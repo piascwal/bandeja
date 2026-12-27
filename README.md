@@ -441,41 +441,34 @@ feu, et finit sur une scène. **Sept animations**, tirées au hasard quelle que 
 toutes les autres sont passées, et ainsi de suite. Elles sont jouées un peu au ralenti (`RYTHME_FINALE`
 0,7 : environ 5,4 s), sans aucun texte d'explication :
 
-- la **MÉTÉORE** (1) : boule de feu qui s'écrase, repart dans l'espace et finit sur la lune ;
-- le **VOLCAN** (2) : il **perfore le court** (pas de rebond) ; un seul plan continu
-  (`render/finale-volcan.ts`) : on recule depuis le court posé en haut de la Terre vue en coupe, la
-  balle descend tout droit en creusant un tunnel, passe le centre (la lave s'accroche à elle), la Terre
-  fait un demi-tour ; la caméra se colle alors à la balle qui fonce vers la surface (traits de vitesse,
-  lave dans son sillage, l'image tremble), elle jaillit du volcan dans une explosion (éclair, anneaux
-  de choc, bombes de lave), puis l'éruption (`render/finale-geyser.ts`), la balle au sommet du geyser ;
-- l'**ORBITE** (3) : la Terre entière, la balle se met en orbite et en fait **deux tours** à toute
-  vitesse (elle passe derrière la Terre), puis un petit ralenti la montre arriver sur un **satellite
-  immobile** : explosion en chaîne, quatre anneaux de choc de couleurs, gerbe de rayons, panneaux
-  solaires arrachés qui tournoient, la Terre éclairée, l'image qui tremble ; la balle file tout droit
-  à travers le nuage (`render/finale-orbite.ts`) ;
-- **PISE** (4) et le **SPHINX** (5) partent en voyage (`render/finale-voyage.ts`) : vue de l'espace,
-  la Terre défile, la balle quitte le petit court, file au-dessus de la mer et retombe sur sa
-  destination, puis la caméra plonge. À **Pise** (`render/finale-pise.ts`), la tour est encore bien
-  droite ; la balle la frappe en haut, elle part, oscille et reste penchée (`inclinaisonPise`) : les
-  pigeons s'envolent, les touristes sursautent, montrent du doigt, s'enfuient, puis deux d'entre eux
-  prennent la pose pour « retenir » la tour. Au **Sphinx** (`render/finale-sphinx.ts`) : le plan
-  large (pyramides, chameau, guide et son groupe qui voient la lueur arriver), puis le gros plan du
-  visage qui écarquille les yeux en voyant la balle grossir... et elle lui casse le nez, qui part en
-  tournoyant pendant que les touristes au pied s'enfuient. Les petits personnages sont dans
-  `render/finale-foule.ts` ;
-- le **TITANIC** (6) : voyage jusqu'à l'Atlantique nord (`finale-voyage.ts`, la destination est en pleine
-  mer), puis `render/finale-titanic.ts`, dessiné sur une toile à part : nuit, lune, le paquebot (quatre
-  cheminées, ponts éclairés, fumée ; `finale-navire.ts`) fonce droit sur l'iceberg, la vigie crie, il
-  **braque au dernier moment** et passe devant sans le toucher... mais la balle tombe du ciel **sur le
-  paquebot**, en plein milieu du pont (l'iceberg ne bouge pas) : onde de choc, le coup rejette le navire
-  contre le pied de l'iceberg (éclats de glace), la coque se fend, **se casse en deux** (la poupe se dresse autour de la cassure, la proue pique du
-  nez), les deux moitiés coulent, bulles. Sa scène dure plus longtemps (`TITANIC_FIN_S`, voir `minutage`) ;
-- l'**ERREUR 404** (7) : pas de voyage, tout se passe sur l'image du jeu (`render/finale-erreur.ts`) : la balle
-  rebondit et fonce vers la caméra qui filme la piste, grossit, frappe la vitre : l'écran se **fissure**
-  (rayons, anneaux, les éclats reprennent l'image du jeu un peu décalée), l'image **bugge** (bandes
-  décalées, teintes, neige), puis **écran bleu** quelques secondes (`finale-ecran-bleu.ts`) avec
-  `CRT_TENNIS_ERREUR_404` et une barre de redémarrage, et le téléviseur s'éteint (l'image se réduit en
-  une ligne puis un point).
+- la **MÉTÉORE** (1) : la balle en feu monte au-dessus des nuages jusqu'à l'espace (`finale-ascension.ts`), puis
+  s'écrase sur la lune devant un astronaute et son module (`finale-lune.ts`) ;
+- le **VOLCAN** (2) : elle **perfore le court** (pas de rebond) et traverse la Terre vue en coupe, noyau compris,
+  la caméra collée à elle, puis jaillit d'un volcan (`finale-volcan.ts`) et finit au sommet de l'éruption
+  (`finale-geyser.ts`) ;
+- l'**ORBITE** (3) : deux tours de la Terre à toute vitesse, puis un satellite qu'un astronaute répare : explosion
+  en chaîne, panneaux arrachés (`finale-orbite.ts`) ;
+- **PISE** (4), le **SPHINX** (5) et le **TITANIC** (6) partent en voyage (`finale-voyage.ts`) : la balle survole les
+  continents, puis on traverse les nuages. À Pise, la tour, encore droite, prend le coup en haut et reste penchée
+  (`finale-pise.ts`, `inclinaisonPise`). Au Sphinx, il la voit venir et y perd son nez (`finale-sphinx.ts`). Le
+  Titanic évite l'iceberg au dernier moment, mais la balle tombe sur son pont : il casse en deux et coule, pendant
+  que trois rescapés font signe depuis un canot (`finale-titanic.ts`, `finale-navire.ts`) ;
+- l'**ERREUR 404** (7) : tout se passe sur l'image du jeu (`finale-erreur.ts`) : la balle fonce sur la caméra,
+  fissure la vitre, l'image bugge, puis écran bleu (`finale-ecran-bleu.ts`) et le téléviseur s'éteint.
+
+**Dessin des scènes.** Elles se dessinent sur une petite toile (`finale-toile.ts`), un pixel par gros pixel du
+décor : tout y est en vrai pixel art, même ce qui tourne ou grossit. Un iris s'ouvre depuis l'impact et se referme
+sur la vedette de la scène (`iris`, `finale-vue.ts`). Les outils communs : `finale-outils.ts` (bruit, tramage,
+`garde` pour les décors calculés une seule fois), `finale-balle.ts` (balle et comète), `finale-feu.ts` (explosions,
+anneaux, gravats, poussière), `finale-ciel.ts`, `finale-globe.ts` (la Terre et ses continents). Tout ne dépend que de
+l'heure de la scène : pas de `Math.random`. `finale-prechauffe.ts` prépare les décors hors écran dans les menus et
+entre deux points, pour que la scène parte sans à-coup.
+
+**Départ du super coup.** Pendant l'approche (`core/approche.ts`), la piste s'éteint, la caméra s'approche de la balle
+figée, le joueur laisse ses fantômes et l'énergie converge (`render/charge-super.ts`). À la frappe, une bande traverse
+l'écran : le frappeur en grand et le nom du coup (`render/depart-super.ts`, un peu plus d'une seconde), placée pour ne
+jamais couvrir la jauge de parade ni le bouton STOP. En réseau, un invité voit la bande mais pas la charge (l'approche
+n'est pas dans l'instantané).
 
 Chaque scène a son minutage (`minutage(variante)` dans `finale-super.ts` : début du fondu, fin, instant du
 bandeau) ; le rejeu d'un super coup part dès que sa scène est finie (au plus tard `FINALE_SUPER_S`) et la
@@ -500,10 +493,7 @@ lit sans cacher le jeu.
 une vitre), et ce choc ouvre la scène : avant le ralenti, chaque écran joue sa propre scène (`finale-super.ts`, `finale-vue.ts`) : coup de
 zoom sur l'impact, terrain cratérisé (`decals.ts` : le cratère est dessiné sous les vitres et
 coupé aux limites de la piste ; il disparaît quand le ralenti commence),
-filtre de particules sur tout l'écran, puis (météore et orbite) la balle monte dans le ciel jusqu'à l'espace en gardant le cap pris au rebond (elle penche du côté où elle partait),
-et, pour la météore, arrive à toute vitesse sur la lune (une grosse boule grise à l'horizon arrondi, criblée d'un ensemble fixe de
-cratères) et s'y écrase (éclair, onde de choc, débris) toujours dans le même cratère
-(rien n'est mémorisé d'une partie à l'autre). Le bandeau du point s'affiche alors ; un
+braises et traits de vitesse, puis la scène de sa variante. Le bandeau du point s'affiche alors ; un
 bouton PASSER passe la scène (en réseau : quand tous l'ont touché, voir « Ralenti des points »). Le ralenti d'un super coup est toujours rejoué, après la scène.
 
 **Lob subi.** Quand un lob a passé le joueur (la balle a rebondi, ou il est loin

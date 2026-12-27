@@ -97,6 +97,7 @@ export default async function (env) {
         super: 0,
         dehors: false,
         roule: false,
+        service: false, // sinon, un service encore en vol interdit le super tant qu'il n'a pas rebondi
       });
     });
     await i.evaluate(() => window.bandeja.effets.finale.reinitialise());

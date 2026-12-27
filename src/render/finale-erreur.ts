@@ -1,8 +1,10 @@
 import { ecranBleu } from './finale-ecran-bleu';
+import { FLAMMES, grosseBalle } from './finale-balle';
+import { anneauChoc, gravats, traitsRadiaux } from './finale-feu';
 import { clamp01, h } from './finale-outils';
 import { CHOC_S, ERREUR_FIN_S, type FinaleSuper } from './finale-super';
-import { COULEURS_SUPER, C } from './palette';
-import { canvas, px } from './primitives';
+import { COULEURS_SUPER } from './palette';
+import { canvas, disque, px } from './primitives';
 import type { Vue } from './vue';
 
 /**
@@ -78,8 +80,9 @@ export function erreur(v: Vue, f: FinaleSuper): void {
   eclats(g, W, H, ix, iy, photoJeu, clamp01((age - 0.15) / 0.7));
   fissures(g, W, H, ix, iy, fente);
   g.restore();
-  if (age < 0.12) {
-    g.globalAlpha = 1 - age / 0.12;
+  verre(g, ix, iy, age);
+  if (age < 0.07) {
+    g.globalAlpha = 0.95;
     g.fillStyle = '#ffffff';
     g.fillRect(0, 0, W, H);
     g.globalAlpha = 1;
@@ -110,28 +113,20 @@ function balle(
     px(g, x - s / 2, y - s / 2, s, s, k < 0.5 ? couleur : '#ffffff');
   }
   const [x, y, r] = pos(q);
-  const disque = (rayon: number, c: string) => {
-    g.fillStyle = c;
-    g.beginPath();
-    g.arc(x, y, rayon, 0, Math.PI * 2);
-    g.fill();
-  };
-  g.globalAlpha = 0.35;
-  disque(r * 1.6, couleur);
-  g.globalAlpha = 1;
-  disque(r + 1.5, C.contour);
-  disque(r, C.balle);
-  // les coutures de la balle et son reflet
-  if (r > 5) {
-    g.strokeStyle = '#ffffff';
-    g.lineWidth = Math.max(1, r * 0.12);
-    g.beginPath();
-    g.arc(x - r * 1.05, y, r * 0.95, -0.9, 0.9);
-    g.arc(x + r * 1.05, y, r * 0.95, Math.PI - 0.9, Math.PI + 0.9);
-    g.stroke();
-    g.fillStyle = 'rgba(255,255,255,0.7)';
-    g.fillRect(Math.round(x - r * 0.55), Math.round(y - r * 0.6), Math.max(2, Math.round(r * 0.35)), 2);
+  // la balle déplace l'air : des anneaux s'ouvrent autour d'elle, tout fuit vers les bords
+  for (let n = 0; n < 3; n++) {
+    const a = (f.t * 2.4 + n / 3) % 1;
+    anneauChoc(g, x, y, r * (1.2 + a * 2.6), 0.9, a, n % 2 ? couleur : '#ffffff', 3);
   }
+  traitsRadiaux(g, W, H, x, y, f.t, q, '#dff2ff');
+  FLAMMES[7]!.forEach((c, n) => {
+    for (let i = 0; i < 10; i++) {
+      const a = (i / 10) * Math.PI * 2 + f.t * 6;
+      const d = r * (0.5 - n * 0.13) * (0.7 + 0.6 * h(i + Math.floor(f.t * 30)));
+      disque(g, x + Math.cos(a) * d, y + Math.sin(a) * d, Math.max(1, Math.round(r * (0.95 - n * 0.12))), c);
+    }
+  });
+  grosseBalle(g, x, y, r, f.t * 13);
   // les éclairs de la vitre qui approche : l'écran se voile de blanc juste avant l'impact
   if (q > 0.85) {
     g.globalAlpha = (q - 0.85) * 2;
@@ -139,6 +134,20 @@ function balle(
     g.fillRect(0, 0, W, H);
     g.globalAlpha = 1;
   }
+}
+
+/** Les éclats de verre qui jaillissent vers nous, et la balle qui rebondit sur l'écran. */
+function verre(g: CanvasRenderingContext2D, ix: number, iy: number, age: number): void {
+  anneauChoc(g, ix, iy, 12 + age * 700, 0.8, age / 0.4, '#ffffff', 7);
+  gravats(g, ix, iy, age, {
+    n: 90,
+    v: 380,
+    g0: 520,
+    c: ['#ffffff', '#bfe6ff', '#7fc0e8', '#e8f6ff'],
+    vie: 0.9,
+    taille: 7,
+  });
+  if (age < 0.5) grosseBalle(g, ix - age * 190, iy - age * 130 + age * age * 900, 38 - age * 40, age * -14);
 }
 
 /** Les fissures : des rayons qui partent de l'impact en zigzaguant, des anneaux brisés, un cratère clair. */
