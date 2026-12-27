@@ -25,8 +25,9 @@ jobs:
       - run: npm run build
 
   e2e:
-    # tests de bout en bout dans Chromium : coop, 2 contre 2, départ de l'hôte (courtier MQTT local)
-    runs-on: ubuntu-latest
+    # tests de bout en bout dans Chromium : coop, 2 contre 2, départ de l'hôte (courtier MQTT local).
+    # Ubuntu figé : le Playwright du projet ne sait pas installer Chromium sur ubuntu-latest (26.04)
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
