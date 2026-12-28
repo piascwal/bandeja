@@ -2,12 +2,13 @@ import { HAUT_SMASH } from '@core/constants';
 import { DUREE_PLONGEON } from '@core/plongeon';
 import type { Coup, Joueur, Partie } from '@core/types';
 import { allegement, APPROCHE_COUP, coteCoup, sautDeJoie } from './animation';
-import type { FicheAnims, NomAnim } from './planches';
+import { enFente, seFend } from './fente';
+import type { FicheAnims, NomAnim, NomFente } from './planches';
 import type { VueJoueurs } from './regard';
 
 /** L'image à montrer : l'animation, l'indice de son image, et la hauteur (px du décor) que le jeu ajoute. */
 export interface ImageChoisie {
-  anim: NomAnim;
+  anim: NomAnim | NomFente;
   i: number;
   haut: number;
 }
@@ -40,8 +41,9 @@ function animDuCoup(coup: Coup | null, vj: VueJoueurs, s: Joueur): NomAnim {
 
 /** Pendant le coup : la fin du geste, à partir de l'impact (la balle vient de partir). */
 function frappe(f: FicheAnims, s: Joueur, vj: VueJoueurs): ImageChoisie {
-  const anim = vj.etat(s).anim ?? 'coup-droit';
-  const { images, impact } = f.anims[anim];
+  const e = vj.etat(s);
+  const anim = enFente(f, e.anim ?? 'coup-droit', e.fente);
+  const { images, impact } = f.anims[anim]!;
   const k = 1 - s.swing;
   const haut =
     anim === 'smash' && s.saut <= 0 ? BOND_SMASH * Math.sin(Math.PI * Math.min(1, 0.5 + k * 0.7)) : 0;
@@ -52,15 +54,17 @@ function frappe(f: FicheAnims, s: Joueur, vj: VueJoueurs): ImageChoisie {
 function arme(f: FicheAnims, jeu: Partie, s: Joueur, vj: VueJoueurs, dist: number): ImageChoisie {
   vj.etat(s).cote = coteCoup(jeu, s);
   const type = s.intent?.type;
-  const anim: NomAnim =
+  const coup: NomAnim =
     type === 'lobe' || type === 'amorti'
       ? type
       : jeu.balle.z > HAUT_SMASH && dist < 3
         ? 'bandeja'
         : animDuCoup(null, vj, s);
   const avance = Math.max(s.intent ? s.charge : 0, 1 - dist / APPROCHE_COUP);
+  const anim = enFente(f, coup, vj.etat(s).fente);
   // l'image d'impact est réservée au coup
-  return { anim, i: borne(avance * f.anims[anim].impact, f.anims[anim].impact), haut: 0 };
+  const { impact } = f.anims[anim]!;
+  return { anim, i: borne(avance * impact, impact), haut: 0 };
 }
 
 function plonge(f: FicheAnims, s: Joueur): ImageChoisie {
@@ -121,6 +125,8 @@ export function retientGeste(jeu: Partie, s: Joueur, vj: VueJoueurs): void {
   if (s.swing > e.swing && s.swing > 0.5) {
     const b = jeu.balle;
     e.anim = b.service ? 'service' : b.super > 0 ? 'smash' : animDuCoup(b.coup, vj, s);
-  }
+    // la fente est celle de l'image d'avant le contact : la balle, elle, est déjà repartie
+    if (b.service || b.super > 0 || s.saut > 0) e.fente = false;
+  } else if (s.swing <= 0) e.fente = seFend(jeu, s, e.fente);
   e.swing = s.swing;
 }

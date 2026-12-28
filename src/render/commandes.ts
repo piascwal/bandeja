@@ -20,6 +20,12 @@ const ORDRE: Bouton[] = ['change', 'plat', 'lobe', 'amorti', 'smash'];
 /** Une balle plus proche d'un bouton que cette distance (px) le rend transparent : il gêne moins, on le voit encore. */
 const DISTANCE_VOILE = 70;
 const ALPHA_VOILE = 0.22;
+/** La balle arrive dans la zone de votre joueur : tous les boutons s'effacent entre ces deux distances (m). */
+const ZONE_LOIN = 7;
+const ZONE_PRES = 3.5;
+const ALPHA_ZONE = 0.2;
+/** Un bouton effacé garde son cercle et son dessin : on sait toujours où appuyer. */
+const ALPHA_TRAIT = 0.5;
 /** De même quand votre joueur passe dessous : on ne le perd jamais de vue. */
 const DISTANCE_CORPS = 24;
 const ALPHA_CORPS = 0.45;
@@ -45,6 +51,19 @@ const LIB_SERVICE: Record<Bouton, string> = {
   change: 'CHANGE',
 };
 
+/** À quel point la zone du joueur est dégagée (1 : boutons pleins), adouci d'une image à l'autre. */
+const zone = { k: 1, t: 0 };
+function voileZone(jeu: Partie, s: Joueur): number {
+  const b = jeu.balle;
+  const d = Math.hypot(b.x - s.x, b.y - s.y);
+  const but =
+    jeu.phase === 'jeu' && b.camp === s.eq ? clamp((d - ZONE_PRES) / (ZONE_LOIN - ZONE_PRES), 0, 1) : 1;
+  const dt = clamp(jeu.temps - zone.t, 0, 0.1);
+  zone.t = jeu.temps;
+  zone.k += (but - zone.k) * Math.min(1, dt * 14);
+  return ALPHA_ZONE + (1 - ALPHA_ZONE) * zone.k;
+}
+
 /** Un bouton rond en relief : socle sombre, corps, reflet ; enfoncé, il descend d'un cran. */
 function rond(
   v: Vue,
@@ -54,9 +73,32 @@ function rond(
   ic: Bouton | 'coupe',
   nom: string,
   clair: boolean,
+  /** 1, ou moins pour un bouton qui ne sert pas en ce moment */
+  discret: number,
 ): void {
   const { g } = v;
   const y = z.y + (app ? 2 : 0);
+  const plein = g.globalAlpha;
+  if (plein < ALPHA_TRAIT) {
+    // effacé : le jeu se voit à travers, il reste le cercle, l'icône et le nom
+    disque(g, z.x, y, z.r - 1, coul[1]);
+    g.globalAlpha = Math.max(plein, ALPHA_TRAIT * discret);
+    anneau(g, z.x, y, z.r - 1, coul[0], 1, 1);
+  } else relief(g, z, y, app, coul);
+  const trait = clair ? '#5a2c00' : C.blanc;
+  const ombre = clair ? 'rgba(255,240,180,0.7)' : coul[1];
+  icone(g, ic, z.x, y - 4, trait, ombre, 2);
+  micro(g, nom, z.x, y + z.r - 9, trait, clair ? ombre : '#05060f');
+}
+
+/** Le bouton plein : socle, tranche, corps et reflet. */
+function relief(
+  g: CanvasRenderingContext2D,
+  z: Rond,
+  y: number,
+  app: boolean,
+  coul: readonly [string, string],
+): void {
   disque(g, z.x, z.y + 2, z.r, C.contour);
   if (!app) disque(g, z.x, z.y + 2, z.r - 1, coul[1]);
   disque(g, z.x, y, z.r, C.contour);
@@ -64,14 +106,11 @@ function rond(
   disque(g, z.x, y - 1, z.r - 2, coul[0]);
   // le reflet, en haut à gauche
   g.globalAlpha *= 0.5;
-  for (let k = 0; k < 7; k++) {
-    const a = -Math.PI * (0.62 + k * 0.045);
+  for (let k = 0; k < 9; k++) {
+    const a = -Math.PI * (0.6 + k * 0.04);
     px(g, z.x + Math.cos(a) * (z.r - 4), y - 1 + Math.sin(a) * (z.r - 4), 2, 1, C.blanc);
   }
   g.globalAlpha *= 2;
-  const trait = clair ? '#5a2c00' : C.blanc;
-  icone(g, ic, z.x, y - 3, trait, clair ? 'rgba(255,240,180,0.7)' : coul[1]);
-  micro(g, nom, z.x, y + z.r - 8, trait, clair ? 'rgba(255,240,180,0.7)' : '#05060f');
 }
 
 export function dessineCommandes(v: Vue, jeu: Partie, t: EtatTactile): void {
@@ -84,6 +123,7 @@ export function dessineCommandes(v: Vue, jeu: Partie, t: EtatTactile): void {
   // la balle, à l'écran : les boutons près d'elle s'effacent (sans disparaître) pour ne pas cacher le jeu
   const [bx, by] = v.K.proj(jeu.balle.x, jeu.balle.y, jeu.balle.z);
   const [jx, jy] = v.K.proj(s.x, s.y, 0);
+  const degage = voileZone(jeu, s);
   let kSuper = 1;
   for (const k of ORDRE) {
     const rd = z[k];
@@ -96,6 +136,7 @@ export function dessineCommandes(v: Vue, jeu: Partie, t: EtatTactile): void {
     const ecart = (x: number, y: number, d: number) =>
       clamp((Math.hypot(x - rd.x, y - rd.y) - rd.r) / d, 0, 1);
     const voile = Math.min(
+      degage,
       ALPHA_VOILE + (1 - ALPHA_VOILE) * ecart(bx, by, DISTANCE_VOILE),
       ALPHA_CORPS + (1 - ALPHA_CORPS) * ecart(jx, jy - 16, DISTANCE_CORPS),
     );
@@ -105,7 +146,7 @@ export function dessineCommandes(v: Vue, jeu: Partie, t: EtatTactile): void {
     if (or) kSuper = voile;
     // jauge pleine : le bouton SUPER apparaît, doré et animé, c'est lui qui lance le super coup
     const ic = service && k === 'amorti' ? 'coupe' : k;
-    rond(v, rd, app, or ? ['#ffd35c', '#c07a10'] : COUL[k], ic, lib, or);
+    rond(v, rd, app, or ? ['#ffd35c', '#c07a10'] : COUL[k], ic, lib, or, inactif ? 0.4 : 1);
     if (choisi && s.intent) anneau(v.g, rd.x, rd.y, rd.r + 2, C.or, s.charge, 2);
     else if (choisi) anneau(v.g, rd.x, rd.y, rd.r + 2, C.blanc, 1, 1);
     v.g.globalAlpha = 1;

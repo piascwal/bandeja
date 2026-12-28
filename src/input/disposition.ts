@@ -25,7 +25,11 @@ export interface OptionsBoutons {
 }
 
 /** FRAPPE, le bouton qu'on touche sans cesse, est un peu plus grand que les autres. */
-export const R_FRAPPE = 16;
+export const R_FRAPPE = 23;
+const R_BOUTON = 18;
+const R_SUPER = 20;
+/** Distance entre le centre de FRAPPE et celui des boutons qui l'entourent. */
+const ECART = 58;
 
 /** La disposition qui convient à cette partie, pour cet écran. */
 export const optionsBoutons = (jeu: Partie): OptionsBoutons => ({
@@ -34,28 +38,26 @@ export const optionsBoutons = (jeu: Partie): OptionsBoutons => ({
 });
 
 /**
- * Les boutons dans le coin en bas à droite, sur deux colonnes. FRAPPE est dans le coin, CHANGE à sa
- * gauche (seul humain face au CPU), LOBE au-dessus de FRAPPE, AMORTI au-dessus de CHANGE, et SUPER
- * (le SMASH choisit seul entre smash, víbora et bandeja) tout en haut, au-dessus de LOBE. Sans CHANGE
- * (deux humains), AMORTI descend prendre sa place à gauche de FRAPPE. Au service il ne reste que
+ * Les boutons en éventail autour du pouce : FRAPPE dans le coin en bas à droite, CHANGE à sa gauche (seul humain
+ * face au CPU), AMORTI en diagonale, LOBE au-dessus, et SUPER (le SMASH choisit seul entre smash, víbora et
+ * bandeja) tout en haut. Sans CHANGE (deux humains), AMORTI descend prendre sa place. Au service il ne reste que
  * PLAT (dans le coin) et COUPE (au-dessus), CHANGE restant à gauche.
  */
 export function zonesBoutons(W: number, H: number, o: OptionsBoutons): Partial<Record<ToucheEcran, Rond>> {
-  const r = 13;
-  const d = 30;
-  const droite = W - 26;
-  const gauche = droite - d;
-  const bas = H - 26;
-  const case_ = (x: number, rang: number): Rond => ({ x, y: bas - rang * d, r });
-  const z: Partial<Record<ToucheEcran, Rond>> = { plat: { ...case_(droite, 0), r: R_FRAPPE } };
-  if (o.change) z.change = case_(gauche, 0);
+  const x = W - 31;
+  const y = H - 31;
+  const gauche: Rond = { x: x - ECART, y: y + 5, r: R_BOUTON };
+  const diagonale: Rond = { x: x - 43, y: y - 43, r: R_BOUTON };
+  const dessus: Rond = { x: x + 5, y: y - ECART, r: R_BOUTON };
+  const z: Partial<Record<ToucheEcran, Rond>> = { plat: { x, y, r: R_FRAPPE } };
+  if (o.change) z.change = gauche;
   if (o.service) {
-    z.amorti = case_(droite, 1);
+    z.amorti = dessus;
     return z;
   }
-  z.lobe = case_(droite, 1);
-  z.amorti = o.change ? case_(gauche, 1) : case_(gauche, 0);
-  z.smash = case_(droite, 2);
+  z.lobe = dessus;
+  z.amorti = o.change ? diagonale : gauche;
+  z.smash = { x: x + 3, y: y - ECART - R_BOUTON - R_SUPER - 9, r: R_SUPER };
   return z;
 }
 

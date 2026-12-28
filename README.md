@@ -254,13 +254,19 @@ Le décor (foule, gazon, murs, vitre de devant) est calculé une fois par
 taille d'écran, pixel par pixel, en retrouvant pour chaque pixel le point de
 la piste qu'il montre (`decor.ts`, `decor-murs.ts`).
 
-**Les joueurs.** `render/planches.ts` associe un personnage à chaque siège (`PERSONNAGES`) et charge ses
+**Les joueurs.** `render/personnages.ts` liste les personnages et leur siège, `render/planches.ts` charge leurs
 planches ; `render/animation-planche.ts` choisit l'image d'après l'état de la partie (l'image d'impact
-tombe quand la raquette touche la balle). Le nombre d'images de chaque animation se lit dans
+tombe quand la raquette touche la balle). Quand la balle passe à plus de 45 cm du corps, il se fend
+(`render/fente.ts`), si sa planche a ces dessins (`FENTES`, facultatifs). Le nombre d'images de chaque animation se lit dans
 `anims.json`. Un siège sans planche garde les poses fixes de `public/sprites/`, que
 `render/animation.ts` anime en les enchaînant et en les déformant. Pour ajouter un personnage : déposer
-`public/anims/<id>/planche.png` et `anims.json`, puis mettre son `<id>` dans `PERSONNAGES` (et sa taille dans `TAILLES` si ce n'est pas un adulte). Rien de tout
+`public/anims/<id>/planche.png` et `anims.json`, puis l'ajouter à `PERSONNAGES` (nom et taille). Rien de tout
 cela ne passe par le réseau : chaque écran déduit les gestes de l'instantané.
+
+**Le choix des équipes.** JOUER ouvre un écran deux contre deux (`render/equipes-vue.ts`, `app/choix-equipes.ts`) :
+on touche une place, puis un visage. Un personnage déjà placé échange sa place ; la rangée tourne les pages quand
+il y en a trop pour l'écran. Le choix est gardé d'une partie à l'autre. En réseau, chacun garde les personnages
+d'origine (`EQUIPES_DEFAUT`) : le choix n'est pas transmis.
 
 **Le HUD.** `tableau.ts` (score et jauges SUPER), `bandeau-led.ts` (panneau au pied de la vitre du fond :
 annonces, échange et vitesse), `commandes.ts` et `icones.ts` (boutons), `banniere.ts` (annonces de point),
@@ -325,14 +331,16 @@ Pour changer l'icône : remplacer `assets/icone-app.jpg` (carrée), puis
 | Super coup  | bouton doré, tout en haut, seulement jauge pleine | I ou Espace (jauge pleine) |
 | Pause       | ⏸ en haut à droite                                | Échap / P                  |
 
-Les boutons occupent le coin en bas à droite (`zonesBoutons`) : FRAPPE dans le coin, CHANGE à sa gauche,
-LOBE au-dessus de FRAPPE, AMORTI au-dessus de CHANGE, SUPER au-dessus de LOBE. **CHANGE** n'existe que
-pour un seul humain face au CPU (`changePossible`) : en plein point il prend la main sur son
-partenaire (`changeDeJoueur`), et l'ancien joueur repasse au CPU ; une onde violette signale le
-nouveau joueur. À deux humains (coéquipiers, adversaires ou réseau), le bouton n'apparaît pas et les
-autres sont décalés vers le bas : AMORTI prend la place de CHANGE, LOBE reste juste au-dessus de
-FRAPPE. Au service il ne reste que PLAT (dans le coin) et COUPE (au-dessus). Quand la balle passe près
-d'un bouton, celui-ci devient transparent (mais reste visible), pour ne pas cacher le jeu.
+Les boutons sont en éventail autour du pouce, dans le coin en bas à droite (`zonesBoutons`) : FRAPPE dans le
+coin, CHANGE à sa gauche, AMORTI en diagonale, LOBE au-dessus, SUPER tout en haut ; au moins 8 pixels du décor
+les séparent. **CHANGE** n'existe que pour un seul humain face au CPU (`changePossible`) : en plein point il
+prend la main sur son partenaire (`changeDeJoueur`), et l'ancien joueur repasse au CPU ; une onde violette
+signale le nouveau joueur. À deux humains (coéquipiers, adversaires ou réseau), AMORTI prend sa place. Au
+service il ne reste que PLAT (dans le coin) et COUPE (au-dessus).
+
+**Boutons qui s'effacent.** Quand la balle arrive dans la zone de votre joueur (de 7 à 3,5 m), tous les boutons
+deviennent transparents : on voit l'action à travers, il ne reste que leur cercle, leur icône et leur nom
+(`voileZone`, `render/commandes.ts`). Ils s'effacent aussi un par un près de la balle ou du joueur.
 
 **Arcade, pas simulation.** Il n'y a plus de course : le joueur est plus rapide
 que le CPU et la portée est généreuse. En option (Réglages › _Aide au
@@ -429,7 +437,7 @@ AMORTI y reste un coup de finesse, jugé comme tel. La couleur ne dit rien du r�
 coup très médiocre, jusqu'à +10 % pour un coup parfait, +2,5 % de plus après un renvoi de
 vitre). Deux barres de part et d'autre du tableau des scores (équipe 1 à gauche, équipe
 0 à droite) : dégradé qui scintille, halo dès 75 %, et pleine, un cadre doré qui flashe,
-une étoile et « SUPER ! ». Quand elle se remplit : une petite fanfare (pas de bannière), le bouton SUPER apparaît en haut du losange, doré et animé,
+une étoile et « SUPER ! ». Quand elle se remplit : une petite fanfare (pas de bannière), le bouton SUPER apparaît tout en haut, doré et animé,
 et toute l'équipe est entourée de flammes dorées et d'un SUPER clignotant : l'adversaire
 voit venir le coup.
 

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { EQUIPES_DEFAUT } from '@render/personnages';
 import { lisPreferences } from '@app/preferences';
 import { hslRgb, rgbHsl } from '@render/couleurs';
 
@@ -13,6 +14,7 @@ describe('préférences', () => {
       bandeCommandes: false,
       secoussesReduites: false,
       nom: expect.any(String),
+      equipes: EQUIPES_DEFAUT,
       victoires: [1, 2, 3],
       matchs: [4, 5, 6],
     });
@@ -35,6 +37,7 @@ describe('préférences', () => {
       bandeCommandes: false,
       secoussesReduites: false,
       nom: expect.any(String),
+      equipes: EQUIPES_DEFAUT,
       victoires: [0, 0, 0],
       matchs: [0, 0, 0],
     });
