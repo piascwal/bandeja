@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { PAS } from '@core/constants';
 import { pas } from '@core/partie';
+import { coteCoup } from '../src/render/animation';
 import { choisitImage } from '../src/render/animation-planche';
 import { ANIMATIONS, lisFiche, PERSONNAGES } from '../src/render/planches';
 import { VueJoueurs } from '../src/render/regard';
@@ -48,6 +49,21 @@ describe('les planches animées', () => {
         }
       }
       expect(ANIMATIONS.filter((a) => vus.has(a)).length).toBeGreaterThanOrEqual(10);
+    },
+  );
+});
+
+describe('coup droit ou revers', () => {
+  it.each([0, 2])(
+    'siège %i : la balle côté caméra se joue en coup droit, de l’autre côté en revers',
+    (id) => {
+      const jeu = partieTest({ mode: 'match', sieges: [0], aide: true }, 5);
+      const s = jeu.joueurs[id]!;
+      s.y = 5;
+      jeu.balle.y = 6;
+      expect(coteCoup(jeu, s)).toBe('droit');
+      jeu.balle.y = 4;
+      expect(coteCoup(jeu, s)).toBe('revers');
     },
   );
 });

@@ -259,7 +259,7 @@ planches ; `render/animation-planche.ts` choisit l'image d'après l'état de la 
 tombe quand la raquette touche la balle). Le nombre d'images de chaque animation se lit dans
 `anims.json`. Un siège sans planche garde les poses fixes de `public/sprites/`, que
 `render/animation.ts` anime en les enchaînant et en les déformant. Pour ajouter un personnage : déposer
-`public/anims/<id>/planche.png` et `anims.json`, puis mettre son `<id>` dans `PERSONNAGES`. Rien de tout
+`public/anims/<id>/planche.png` et `anims.json`, puis mettre son `<id>` dans `PERSONNAGES` (et sa taille dans `TAILLES` si ce n'est pas un adulte). Rien de tout
 cela ne passe par le réseau : chaque écran déduit les gestes de l'instantané.
 
 **Le HUD.** `tableau.ts` (score et jauges SUPER), `bandeau-led.ts` (panneau au pied de la vitre du fond :
@@ -310,6 +310,8 @@ Pour changer l'icône : remplacer `assets/icone-app.jpg` (carrée), puis
   n'utilise pas `Math.random` directement (toujours `jeu.rng`).
 - Toute règle de jeu modifiée s'accompagne d'un test dans `tests/`.
 - Code, commentaires et commits en français, comme le reste du projet.
+- Ce README décrit le jeu tel qu'il est, pas ce qu'il doit rester : scénarios, durées, palettes et mises en scène
+  peuvent être refaits librement, tant que c'est du pixel art et qu'on comprend sans texte.
 
 ## Commandes du jeu
 
@@ -438,8 +440,9 @@ filet le permet, puis repart comme un boulet après son rebond), avec une longue
 feu, et finit sur une scène. **Sept animations**, tirées au hasard quelle que soit la situation, mais
 **en rotation** : `varianteSuper` ne tire que parmi les animations **les moins jouées du match**
 (`Partie.superVus`, compté quand le super coup gagne le point) : une animation ne revient que quand
-toutes les autres sont passées, et ainsi de suite. Elles sont jouées un peu au ralenti (`RYTHME_FINALE`
-0,7 : environ 5,4 s), sans aucun texte d'explication :
+toutes les autres sont passées, et ainsi de suite. Elles sont jouées un peu au ralenti (`RYTHME_FINALE`),
+et le temps se fige presque juste avant l'impact de chacune (`RALENTIS`, `finale-super.ts`) : de 6 à 16 s selon la
+scène (`dureeScene`), sans aucun texte d'explication :
 
 - la **MÉTÉORE** (1) : la balle en feu monte au-dessus des nuages jusqu'à l'espace (`finale-ascension.ts`), puis
   s'écrase sur la lune devant un astronaute et son module (`finale-lune.ts`) ;
@@ -451,8 +454,9 @@ toutes les autres sont passées, et ainsi de suite. Elles sont jouées un peu au
 - **PISE** (4), le **SPHINX** (5) et le **TITANIC** (6) partent en voyage (`finale-voyage.ts`) : la balle survole les
   continents, puis on traverse les nuages. À Pise, la tour, encore droite, prend le coup en haut et reste penchée
   (`finale-pise.ts`, `inclinaisonPise`). Au Sphinx, il la voit venir et y perd son nez (`finale-sphinx.ts`). Le
-  Titanic évite l'iceberg au dernier moment, mais la balle tombe sur son pont : il casse en deux et coule, pendant
-  que trois rescapés font signe depuis un canot (`finale-titanic.ts`, `finale-navire.ts`) ;
+  Titanic est un petit film : la croisière, l'iceberg, la vigie qui sonne l'alerte, la proue qui fonce dessus et
+  l'évite de justesse (`finale-titanic-suspense.ts`) ; on souffle, une étoile brille, et c'est la balle qui casse le
+  paquebot en deux (`finale-titanic.ts`, `finale-paquebot.ts`, `finale-navire.ts`, `finale-iceberg.ts`, `finale-mer.ts`) ;
 - l'**ERREUR 404** (7) : tout se passe sur l'image du jeu (`finale-erreur.ts`) : la balle fonce sur la caméra,
   fissure la vitre, l'image bugge, puis écran bleu (`finale-ecran-bleu.ts`) et le téléviseur s'éteint.
 
@@ -460,7 +464,7 @@ toutes les autres sont passées, et ainsi de suite. Elles sont jouées un peu au
 décor : tout y est en vrai pixel art, même ce qui tourne ou grossit. Un iris s'ouvre depuis l'impact et se referme
 sur la vedette de la scène (`iris`, `finale-vue.ts`). Les outils communs : `finale-outils.ts` (bruit, tramage,
 `garde` pour les décors calculés une seule fois), `finale-balle.ts` (balle et comète), `finale-feu.ts` (explosions,
-anneaux, gravats, poussière), `finale-ciel.ts`, `finale-globe.ts` (la Terre et ses continents). Tout ne dépend que de
+anneaux, gravats, poussière), `finale-foule.ts` et `finale-marin.ts` (les personnages), `finale-ciel.ts`, `finale-globe.ts` (la Terre et ses continents). Tout ne dépend que de
 l'heure de la scène : pas de `Math.random`. `finale-prechauffe.ts` prépare les décors hors écran dans les menus et
 entre deux points, pour que la scène parte sans à-coup.
 
@@ -491,7 +495,8 @@ lit sans cacher le jeu.
 
 **Fin spectaculaire.** La balle d'un super coup **tape toujours le sol d'abord** (jamais
 une vitre), et ce choc ouvre la scène : avant le ralenti, chaque écran joue sa propre scène (`finale-super.ts`, `finale-vue.ts`) : coup de
-zoom sur l'impact, terrain cratérisé (`decals.ts` : le cratère est dessiné sous les vitres et
+zoom sur l'impact, terrain cassé (`decals.ts` : trou, tranche de béton, plaques de moquette soulevées et
+fissures qui courent, peints pixel par pixel ; le dégât est dessiné sous les vitres et
 coupé aux limites de la piste ; il disparaît quand le ralenti commence),
 braises et traits de vitesse, puis la scène de sa variante. Le bandeau du point s'affiche alors ; un
 bouton PASSER passe la scène (en réseau : quand tous l'ont touché, voir « Ralenti des points »). Le ralenti d'un super coup est toujours rejoué, après la scène.

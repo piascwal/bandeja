@@ -51,7 +51,9 @@ export interface Planche extends FicheAnims {
 }
 
 /** Le personnage de chaque siège (0 et 1 : votre équipe) ; null : le joueur dessiné d'origine, à la couleur de l'équipe. */
-export const PERSONNAGES: readonly (string | null)[] = ['mat', 'roro', null, null];
+export const PERSONNAGES: readonly (string | null)[] = ['mat', 'roro', 'mar-1', 'lolo'];
+/** La taille des personnages qui ne sont pas des adultes (1 : un adulte). */
+const TAILLES: Record<string, number> = { 'mar-1': 0.8 };
 
 const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -81,7 +83,7 @@ export function lisFiche(o: unknown): FicheAnims | null {
   return { hauteur: f.hauteur, anims };
 }
 
-async function chargePlanche(dossier: string): Promise<Planche | null> {
+async function chargePlanche(dossier: string, taille: number): Promise<Planche | null> {
   try {
     const rep = await fetch(`${dossier}anims.json`);
     if (!rep.ok) return null;
@@ -90,7 +92,7 @@ async function chargePlanche(dossier: string): Promise<Planche | null> {
     const image = new Image();
     image.src = `${dossier}planche.png`;
     await image.decode();
-    return { ...fiche, image };
+    return { ...fiche, hauteur: fiche.hauteur / taille, image };
   } catch {
     return null; // hors ligne ou fichier absent : les poses fixes suffisent
   }
@@ -98,5 +100,7 @@ async function chargePlanche(dossier: string): Promise<Planche | null> {
 
 /** Les planches de chaque siège, null pour ceux qui gardent les poses fixes. */
 export async function chargePlanches(base: string): Promise<(Planche | null)[]> {
-  return Promise.all(PERSONNAGES.map((p) => (p ? chargePlanche(`${base}anims/${p}/`) : null)));
+  return Promise.all(
+    PERSONNAGES.map((p) => (p ? chargePlanche(`${base}anims/${p}/`, TAILLES[p] ?? 1) : null)),
+  );
 }

@@ -1,6 +1,6 @@
 import { ascension } from './finale-ascension';
 import { erreur } from './finale-erreur';
-import { traitsRadiaux } from './finale-feu';
+import { anneauChoc, explosion, gravats, traitsRadiaux, volutes } from './finale-feu';
 import { CRATERE_LUNE, lune } from './finale-lune';
 import { orbite } from './finale-orbite';
 import { clamp01, freine, h } from './finale-outils';
@@ -16,6 +16,8 @@ import { px } from './primitives';
 import { boutonPasser, LARGEUR_PASSER, type ZoneBouton } from './ui';
 import type { Vue } from './vue';
 
+/** Le béton et la moquette pulvérisés, encore blancs de chaleur au centre. */
+const POUSSIERE = ['#ffffff', '#fff2c8', '#ffc25e', '#cfc8c0', '#a29a9c', '#77707a', '#4c4650'];
 const OUVERTURE_S = 0.2;
 /** L'iris se referme d'abord sur la vedette de la scène, s'y arrête un instant, puis se ferme tout à fait. */
 const RAYON_ARRET = 0.17;
@@ -27,7 +29,7 @@ const VEDETTES: readonly (readonly [number, number])[] = [
   [0.4, 0.45],
   [0.66, 0.45],
   [0.5, 0.52],
-  [0.68, 0.45],
+  [0.64, 0.73],
   [0.5, 0.5],
 ];
 
@@ -44,6 +46,27 @@ function choc(v: Vue, f: FinaleSuper): void {
     px(g, i * 3, i * 3 + 3, 3, H - i * 6 - 6, couleur);
     px(g, W - 3 - i * 3, i * 3 + 3, 3, H - i * 6 - 6, couleur);
   }
+  // le sol explose : poussière de béton et de moquette, onde de choc au ras de la piste, plaques projetées
+  anneauChoc(g, f.x, f.y, 6 + f.t * 330, 0.45, f.t / 0.5, '#ffffff', 5);
+  volutes(g, f.x, f.y + 4, f.t * 2.2, {
+    n: 13,
+    large: 74,
+    haut: 26,
+    r: 11,
+    clair: '#cfc8c0',
+    sombre: '#4c5f94',
+    force: clamp01(1.3 - f.t * 1.6),
+  });
+  explosion(g, f.x, f.y - 8, f.t, 24, 0.5, f.variante, POUSSIERE);
+  gravats(g, f.x, f.y, f.t, {
+    n: 60,
+    v: 230,
+    g0: 460,
+    c: ['#a29a9c', '#1d4fa4', '#cfc8c0', '#4c4650', '#3a78d8'],
+    sol: f.y + 12,
+    vie: 1.1,
+    taille: 5,
+  });
   traitsRadiaux(g, W, H, f.x, f.y, f.t, k, '#ffffff');
   for (let i = 0; i < 70; i++) {
     const vie = (f.t * (0.8 + h(i + 1)) + h(i * 3)) % 1;

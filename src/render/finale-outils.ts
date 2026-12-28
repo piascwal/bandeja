@@ -24,6 +24,18 @@ export function melange(a: string, b: string, k: number): string {
   return `rgb(${m(0)},${m(1)},${m(2)})`;
 }
 
+/** Le même mélange, au format #rrggbb. */
+export function melangeHex(a: string, b: string, k: number): string {
+  const x = (c: string, i: number) => parseInt(c.slice(1 + i * 2, 3 + i * 2), 16);
+  return `#${[0, 1, 2]
+    .map((i) =>
+      Math.round(x(a, i) + (x(b, i) - x(a, i)) * k)
+        .toString(16)
+        .padStart(2, '0'),
+    )
+    .join('')}`;
+}
+
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 /** Le seuil de tramage (0 → 1) d'un pixel : il remplace les dégradés lisses par deux couleurs mêlées. */
 export const trame = (x: number, y: number): number => (BAYER[(y & 3) * 4 + (x & 3)]! + 0.5) / 16;
@@ -62,7 +74,7 @@ export const relief = (x: number, y: number, periode = 0): number =>
 
 const images = new Map<string, HTMLCanvasElement>();
 /** Au-delà, on oublie les images les plus anciennes (l'écran a changé de taille, par exemple). */
-const MAX_IMAGES = 400;
+const MAX_IMAGES = 1200;
 
 /** Un décor calculé une seule fois : `cle` doit dire tout ce dont il dépend (nom, taille). */
 export function garde(cle: string, fabrique: () => HTMLCanvasElement): HTMLCanvasElement {

@@ -82,12 +82,20 @@ export function comete(
     for (let i = Math.floor(n * part); i >= 0; i--) {
       const k = i / (n * part);
       const [x, y] = pos(k * part * duree);
-      const vacille = (h(i * 7 + couche * 31 + Math.floor(t * 40)) - 0.5) * r * 0.7 * k;
+      const vacille = (h(i * 7 + couche * 31 + Math.floor(t * 24)) - 0.5) * r * 1.5 * k;
       const taille = Math.round(r * large * (1 - k) ** 0.75);
       if (taille < 1) px(g, x + vacille, y - vacille, 1, 1, couleur);
       else disque(g, x + vacille, y - vacille, taille, couleur);
     }
   });
+  // des langues de feu se détachent de la queue
+  for (let i = 0; i < 9; i++) {
+    const vie = (t * (1.3 + h(i + 130)) + h(i + 140)) % 1;
+    const [x, y] = pos((0.25 + vie * 0.95) * duree);
+    const cote = (h(i + 150) - 0.5) * r * (1.6 + vie);
+    const taille = Math.round(r * 0.5 * (1 - vie));
+    if (taille > 0) disque(g, x + cote, y - cote, taille, f[vie < 0.4 ? 1 : 0]!);
+  }
   for (let i = 0; i < 14; i++) {
     const vie = (t * (1.6 + h(i)) + h(i + 50)) % 1;
     const [x, y] = pos(vie * duree * 1.7);
