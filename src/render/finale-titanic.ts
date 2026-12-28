@@ -1,331 +1,230 @@
-import { comete, FLAMMES } from './finale-balle';
-import { espace } from './finale-ciel';
-import { anneauChoc, explosion, gravats, rayons, volutes } from './finale-feu';
+import { comete, FLAMMES, grosseBalle } from './finale-balle';
+import { anneauChoc, explosion, gravats, rayons, voile, volutes } from './finale-feu';
 import { personnage } from './finale-foule';
-import { petiteLune } from './finale-globe';
-import { clamp01, encre, freine, garde, h, lisse, peint, relief, trame, tremble } from './finale-outils';
-import { glacon, moitie, navire, dechirure } from './finale-navire';
-import { VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
+import { iceberg } from './finale-iceberg';
+import { ecume, nuitEnMer } from './finale-mer';
+import { dechirure, moitieNavire, navire } from './finale-navire';
+import { clamp01, freine, h, lisse, tremble } from './finale-outils';
+import { RYTHME_FINALE, VOYAGE_FIN_S, type FinaleSuper } from './finale-super';
+import { collision, croisiere, vigie } from './finale-titanic-suspense';
+import { paquebot, reflets } from './finale-paquebot';
 import { traversee } from './finale-voyage';
-import { texte } from './police';
-import { disque, px } from './primitives';
+import { px } from './primitives';
 import type { Vue } from './vue';
 
 /**
- * TITANIC : la vérité sur l'iceberg. Nuit sur l'Atlantique nord : le paquebot fonce droit sur l'iceberg, la
- * vigie crie, il braque au dernier moment et le frôle sans le toucher... mais la balle tombe du ciel sur
- * le pont et le rejette contre la glace : la coque se fend et se casse en deux, la poupe se dresse, la proue
- * plonge, les deux moitiés coulent. Tout le monde a eu le temps de monter dans le canot.
+ * TITANIC : la vérité sur l'iceberg, montée comme un film. La croisière dans la nuit ; la vigie qui voit la glace et
+ * sonne ; le pont avant, où l'on croit la collision certaine ; l'iceberg qui passe à un cheveu, et la joie à bord.
+ * Silence. Puis une étoile grossit dans le ciel : c'est la balle, et c'est elle qui casse le Titanic en deux.
  */
-const T_VIRAGE = 0.85; // le paquebot braque (fin à T_VIRAGE_FIN)
-const T_VIRAGE_FIN = 1.3;
-const T_BALLE = 1.3; // la balle apparaît dans le ciel...
-const T_COUP = 1.65; // ... et frappe le paquebot, sur le pont, au milieu
-const T_CHOC = 1.85; // le coup le rejette contre l'iceberg
-const T_SEP = 2.0; // la coque se casse en deux
-const ICEBERG_X = 0.69; // (fraction de la largeur)
+const VIGIE_S = 2.3;
+const COLLISION_S = 3.9;
+const OUF_S = 6.8;
+/** la balle frappe le pont ; une seconde plus tard la coque cède */
+const COUP_S = 9.5;
+const SEP_S = 10.3;
 
 export function titanic(v: Vue, f: FinaleSuper): void {
   const { g, W, H } = v;
-  const tau = f.t - VOYAGE_FIN_S;
-  dessine(g, W, H, tau, f.t);
+  const s = (f.t - VOYAGE_FIN_S) / RYTHME_FINALE;
+  const t = s;
+  if (s < VIGIE_S) croisiere(g, W, H, s, t);
+  else if (s < COLLISION_S) vigie(g, W, H, s - VIGIE_S, t);
+  else if (s < OUF_S) collision(g, W, H, s - COLLISION_S, t);
+  else naufrage(g, W, H, s, t);
+  // un plan chasse l'autre par un battement de noir
+  for (const c of [VIGIE_S, COLLISION_S, OUF_S])
+    if (Math.abs(s - c) < 0.07) {
+      g.fillStyle = voile(g, '#000000', 1 - Math.abs(s - c) / 0.09);
+      g.fillRect(0, 0, W, H);
+    }
   g.setTransform(1, 0, 0, 1, 0, 0);
-  traversee(g, W, H, 1 - tau / 0.28, 1);
+  traversee(g, W, H, 1 - s / 0.45, 1);
 }
 
-/** Où est le paquebot : échelle, flottaison et poupe (il braque, puis la balle le rejette contre l'iceberg). */
-function etatNavire(W: number, H: number, L: number, tau: number): { s: number; wl: number; x0: number } {
-  const braque =
-    lisse((tau - T_VIRAGE) / (T_VIRAGE_FIN - T_VIRAGE)) *
-    (1 - 0.85 * lisse((tau - T_COUP) / (T_CHOC - T_COUP)));
-  const s = 1 + 0.08 * braque;
-  return {
-    s,
-    wl: Math.round(H * 0.63 + H * 0.075 * braque),
-    x0: W * 0.14 + W * 0.405 * Math.min(tau, T_COUP) - L * s,
-  };
-}
-
-function dessine(c: CanvasRenderingContext2D, W: number, H: number, tau: number, t: number): void {
-  const age = tau - T_COUP;
-  const hy = Math.round(H * 0.5);
-  const [dx, dy] = tremble(t, age < 0 ? 0 : 9 * (1 - clamp01(age / 0.7)));
-  c.save();
-  c.translate(dx, dy);
-  fond(c, W, H, hy, t);
-  // l'iceberg reste immobile, derrière le paquebot
-  const ix = W * ICEBERG_X;
-  const ib = Math.round(H * 0.585);
-  glacon(c, W, H, ix, ib);
-  const n = navire(W);
-  const { s, wl, x0 } = etatNavire(W, H, n.L, tau);
-  const xb = Math.round(0.48 * n.L);
-  const contact = x0 + xb * s;
-  // le point de la frappe : le pont, au milieu, tel qu'il est à l'instant du coup
-  const coup = etatNavire(W, H, n.L, T_COUP);
-  const cx = coup.x0 + xb * coup.s;
-  const cy = coup.wl - 0.26 * n.L * coup.s;
-  // au choc, la caméra bondit vers le pont
-  const bond = age < 0 ? 0 : 0.12 * (1 - freine(age / 0.5));
-  c.translate(cx, cy);
-  c.scale(1 + bond, 1 + bond);
-  c.translate(-cx, -cy);
-  reflets(c, x0, wl, n.L * s, tau, t);
-  sillage(c, x0, wl, tau, t);
-  c.save();
-  c.beginPath();
-  c.rect(0, 0, W, wl + 1);
-  c.clip();
-  if (tau < T_SEP) {
-    c.drawImage(
-      n.img,
-      Math.round(x0),
-      Math.round(wl - n.haut * s),
-      Math.round((n.L + 2) * s),
-      Math.round((n.haut + n.tirant) * s),
-    );
-    if (tau > T_COUP + 0.05) fissure(c, contact, wl, n.haut * s, n.L * s);
-  } else {
-    const u = Math.max(0, (tau - T_SEP) / 1.0);
-    const e = lisse(u);
-    // la poupe se dresse autour de la cassure et sombre ; la proue pique du nez et sombre aussi
-    for (const cote of ['poupe', 'proue'] as const) {
-      const poupe = cote === 'poupe';
-      const angle = poupe ? 1.0 * e + 0.2 * clamp01(u - 1) : 0.34 * e;
-      const dx = (poupe ? -0.05 : 0.04) * n.L * e;
-      const sombre = (poupe ? 0.5 : 0.32) * n.L * u * u + (poupe ? 0 : 0.05 * n.L * e);
-      c.save();
-      c.translate(contact + dx, wl + sombre);
-      c.rotate(angle);
-      c.scale(s, s);
-      c.translate(-xb, 0);
-      c.clip(moitie(n, xb, cote));
-      c.drawImage(n.img, 0, -n.haut);
-      c.restore();
-    }
-  }
-  c.restore();
-  fumees(c, n.L, x0, wl, s, tau, t);
-  if (tau > T_SEP) bulles(c, contact, wl, tau, t);
-  if (tau > 0.55 && tau < T_VIRAGE_FIN && Math.floor(t * 6) % 2 === 0)
-    texte(c, '!', x0 + 0.85 * n.L * s, wl - 0.33 * n.L * s - 12, '#ffffff', 1, 'c');
-  if (tau > 2.35) canot(c, W * 0.13 + (tau - 2.35) * 14, H * 0.86, t);
-  if (age >= 0) choc(c, cx, cy, wl, age, t);
-  balle(c, W, cx, cy, tau, t);
-  // la coque racle le pied de l'iceberg : des éclats de glace
-  if (tau > T_CHOC) glace(c, contact, ib, tau - T_CHOC);
-  c.restore();
-  if (age >= 0 && age < 0.05) {
-    c.globalAlpha = 0.95;
-    px(c, 0, 0, W, H, '#ffffff');
-    c.globalAlpha = 1;
-  }
-}
-
-const FLOTS = ['#04102a', '#08204a', '#0e3468', '#1a4e8a'].map(encre);
-
-/** Le ciel étoilé, la lune et son halo, la mer noire qui ondule et le chemin de lune. */
-function fond(c: CanvasRenderingContext2D, W: number, H: number, hy: number, t: number): void {
-  espace(c, W, H, t, t * 3);
-  // une brume bleue au ras de l'horizon
-  for (let i = 0; i < 9; i++) {
-    c.globalAlpha = 0.09;
-    px(c, 0, hy - (i + 1) * 8, W, (i + 1) * 8, '#2a62b0');
-  }
-  const lx = W * 0.16;
-  for (const [r, a] of [
-    [34, 0.1],
-    [25, 0.16],
-    [18, 0.25],
-  ] as const) {
-    c.globalAlpha = a;
-    disque(c, lx, H * 0.2, r, '#d8e4ff');
-  }
-  c.globalAlpha = 1;
-  c.drawImage(petiteLune(12), Math.round(lx) - 12, Math.round(H * 0.2) - 12);
-  const mer = garde(`atlantique:${W}:${H}`, () =>
-    peint(W + 80, H - hy + 16, (x, y) => {
-      const k = y / (H - hy);
-      const l = 0.75 - k * 0.6 + (relief(x / (10 + k * 30), y / 2.4) - 0.5) * 0.9;
-      return FLOTS[Math.max(0, Math.min(3, Math.floor(l * 4 + trame(x, y) * 0.8 - 0.4)))]!;
-    }),
+/** Le dernier plan, de profil : l'iceberg évité de justesse, la joie, puis la balle, la cassure et le naufrage. */
+function naufrage(g: CanvasRenderingContext2D, W: number, H: number, s: number, t: number): void {
+  const age = s - COUP_S;
+  const hy = Math.round(H * 0.56);
+  const wl = hy + Math.round(H * 0.15);
+  const L = Math.round(W * 0.7);
+  const n = navire(L);
+  // il finit de dépasser l'iceberg, puis file sur son erre
+  const x = W * 0.12 + W * 0.1 * freine((s - OUF_S) / 2.6) - W * 0.08;
+  const xb = Math.round(L * 0.5);
+  const cx = x + xb;
+  const cy = wl - L * 0.16;
+  const [dx, dy] = tremble(
+    t,
+    age < 0 ? 0 : 11 * (1 - clamp01(age / 0.7)) + (s > SEP_S ? 3 * (1 - clamp01((s - SEP_S) / 1.2)) : 0),
   );
-  c.drawImage(mer, Math.round(-40 + Math.sin(t * 0.8) * 16), hy);
-  px(c, 0, hy, W, 1, '#3f7ab8');
-  for (let i = 0; i < 40; i++) {
-    const y = hy + 2 + i * ((H - hy) / 40);
-    const l = 3 + i * 0.45;
-    c.globalAlpha = 0.25 + 0.6 * h(i + Math.floor(t * 6));
-    px(c, lx - l + (h(i + 5 + Math.floor(t * 5)) - 0.5) * 9, y, l * 1.6, 1, '#fff2c8');
-  }
-  // les crêtes qui accrochent la lumière
-  for (let i = 0; i < 46; i++) {
-    const vie = (t * 0.6 + h(i + 30)) % 1;
-    c.globalAlpha = Math.sin(vie * Math.PI) * 0.7;
-    px(c, (h(i) * W + t * 9) % W, hy + 6 + h(i + 60) * (H - hy), 5 + h(i + 3) * 12, 1, '#6fa8dc');
-  }
-  c.globalAlpha = 1;
+  // la caméra se resserre sur le point d'impact pendant que la balle tombe
+  const serre = 1 + 0.22 * lisse((s - 8.4) / 1) * (1 - lisse((age - 0.12) / 0.5));
+  g.save();
+  g.translate(W / 2 + dx, H / 2 + dy);
+  g.scale(serre, serre);
+  g.translate(-W / 2, -H / 2);
+  nuitEnMer(g, W, H, hy, t, { lune: W * 0.14, dx: (s - OUF_S) * 8 });
+  const berg = iceberg(W * 0.4, H * 0.42);
+  const passe = lisse((s - OUF_S) / 2.4);
+  g.drawImage(berg, Math.round(W * (0.5 - passe * 0.62)), hy + 9 - berg.height);
+  if (s < SEP_S) {
+    paquebot(g, x, wl, L, t, s > OUF_S + 0.5 && s < 8.6);
+    if (age > 0) plaie(g, cx, wl, L, age);
+  } else casse(g, n, x, wl, xb, s - SEP_S, t);
+  etoile(g, W, cx, cy, s, t);
+  if (age >= 0) choc(g, cx, cy, wl, age, s - SEP_S, t);
+  if (age > 1.1) rescapes(g, W, H, age, t);
+  g.restore();
+  if (age >= 0 && age < 0.09) px(g, 0, 0, W, H, '#ffffff');
 }
 
-/** Les lumières du bord qui dansent sur l'eau, sous la coque ; elles s'éteignent quand il casse. */
-function reflets(
-  c: CanvasRenderingContext2D,
-  x0: number,
-  wl: number,
-  L: number,
-  tau: number,
-  t: number,
-): void {
-  if (tau > T_SEP + 0.3 && Math.floor(t * 20) % 3) return;
-  for (let i = 0; i < 44; i++) {
-    const x = x0 + L * (0.05 + 0.88 * h(i + 510));
-    if (tau > T_SEP + 0.5) return;
-    c.globalAlpha = 0.25 + 0.5 * h(i + Math.floor(t * 8));
-    px(c, x, wl + 3 + h(i + 540) * 22, 2 + h(i + 550) * 5, 1, i % 3 ? '#ffc86a' : '#fff2c8');
-  }
-  c.globalAlpha = 1;
-}
-
-/** Le canot de sauvetage : trois rescapés qui font signe. */
-function canot(c: CanvasRenderingContext2D, x: number, y: number, t: number): void {
-  const yy = Math.round(y + Math.sin(t * 4) * 1.5);
-  for (const [n, dx, a] of [
-    [41, -14, 'bras'],
-    [44, -2, 'photo'],
-    [47, 9, 'bras'],
-  ] as const)
-    personnage(c, x + dx, yy + 5, n, a, t, 1, 1.5);
-  for (let i = 0; i < 9; i++)
-    px(c, x - 23 + i * 0.9, yy + i, 48 - i * 1.8, 1, i < 2 ? '#fffaf0' : i === 4 ? '#c8342a' : '#cdbfa4');
-  for (let i = 0; i < 8; i++) px(c, x - 28 + i * 8 + Math.sin(t * 5 + i) * 2, yy + 9, 6, 1, '#bfe0ff');
-}
-
-/** L'écume derrière la poupe. */
-function sillage(c: CanvasRenderingContext2D, x0: number, wl: number, tau: number, t: number): void {
-  const k = 1 - clamp01((tau - T_CHOC) / 0.5);
-  for (let i = 0; i < 26; i++) {
-    c.globalAlpha = (0.2 + 0.5 * (1 - i / 26)) * k;
-    px(c, x0 + 4 - i * 4 - h(i + Math.floor(t * 8)) * 3, wl - 1 + (i % 3), 4, 2, '#dff2ff');
-  }
-  c.globalAlpha = 1;
-}
-
-/** La fumée des quatre cheminées, qui file vers l'arrière puis s'éteint à la cassure. */
-function fumees(
-  c: CanvasRenderingContext2D,
-  L: number,
-  x0: number,
-  wl: number,
-  s: number,
-  tau: number,
-  t: number,
-): void {
-  const vie = 1 - clamp01((tau - T_SEP) / 0.5);
-  if (vie <= 0) return;
-  for (const f of [0.3, 0.42, 0.54, 0.66])
-    for (let i = 0; i < 6; i++) {
-      const a = (t * 0.9 + i / 6 + f) % 1;
-      c.globalAlpha = 0.85 * (1 - a) * vie;
-      const r = Math.round(1.5 + a * 6);
-      const x = x0 + f * L * s - a * 0.17 * L * s;
-      const y = wl - 0.42 * L * s - a * 20;
-      disque(c, x, y, r, '#56607c');
-      disque(c, x - 1, y - 1, Math.max(1, r - 2), '#8a94b0');
-    }
-  c.globalAlpha = 1;
-}
-
-/** La balle : tombe du ciel sur le pont du paquebot, puis repart en rebondissant. */
-function balle(c: CanvasRenderingContext2D, W: number, x0: number, y0: number, tau: number, t: number): void {
-  if (tau < T_BALLE - 0.05 || tau > T_COUP + 0.75) return;
-  const pos = (u: number): [number, number] => {
-    if (u <= T_COUP) {
-      const q = Math.max(-0.3, (u - T_BALLE) / (T_COUP - T_BALLE));
-      return [W * 0.3 + (x0 - W * 0.3) * q, -12 + (y0 + 12) * q * Math.abs(q) ** 0.5];
-    }
-    const a = u - T_COUP;
-    return [x0 + a * 260, y0 - a * 260 + a * a * 200];
+/** L'étoile qui grossit : un point qui scintille, puis la comète qui tombe au ralenti sur le pont ; la balle flotte. */
+function etoile(g: CanvasRenderingContext2D, W: number, cx: number, cy: number, s: number, t: number): void {
+  const DEBUT = 8.1;
+  const x0 = W * 0.86;
+  const y0 = 24;
+  if (s < DEBUT || s > COUP_S) return;
+  const pos = (q: number): [number, number] => {
+    const k = clamp01((q - DEBUT - 0.5) / (COUP_S - DEBUT - 0.5)) ** 2.4;
+    return [x0 + (cx - x0) * k, y0 + (cy - y0) * k];
   };
-  comete(c, (q) => pos(tau > T_COUP ? Math.max(T_COUP, tau - q) : tau - q), 7, t, FLAMMES[6]!, 0.2);
+  const k = clamp01((s - DEBUT) / (COUP_S - DEBUT));
+  if (k < 0.4) {
+    const r = Math.round(3 + 9 * Math.abs(Math.sin(k * 14)));
+    px(g, x0 - r, y0, r * 2 + 1, 1, '#ffffff');
+    px(g, x0, y0 - r, 1, r * 2 + 1, '#ffffff');
+    px(g, x0 - 1, y0 - 1, 3, 3, '#dff27a');
+  } else comete(g, (q) => pos(s - q), 2 + 7 * k * k, t, FLAMMES[6]!, 0.3);
 }
 
-/** La fente noire qui court dans la coque avant qu'elle ne cède. */
-function fissure(c: CanvasRenderingContext2D, x: number, wl: number, haut: number, L: number): void {
-  c.strokeStyle = '#000000';
-  c.lineWidth = 2;
-  c.beginPath();
-  for (let y = -haut; y <= 2; y += 3) {
-    const px0 = x + dechirure(y, L);
-    if (y === -haut) c.moveTo(px0, wl + y);
-    else c.lineTo(px0, wl + y);
+/** La déchirure qui court du pont à la flottaison avant que tout ne cède. */
+function plaie(g: CanvasRenderingContext2D, x: number, wl: number, L: number, age: number): void {
+  const haut = L * 0.15;
+  for (let y = 0; y < haut * clamp01(age / 0.6); y++) {
+    const w = 1 + Math.round(4 * clamp01(age / 0.8) * (1 - y / haut));
+    const qx = x + dechirure(haut - y, L);
+    px(g, qx - w, wl - haut + y, w * 2, 1, '#0a0608');
+    px(g, qx - w / 2, wl - haut + y, w, 1, h(y + Math.floor(age * 20)) < 0.5 ? '#ffb43a' : '#d8501a');
   }
-  c.stroke();
 }
 
-/** Le coup sur le pont : boule de feu, ondes de choc, planches et tôles qui retombent à l'eau, deux gerbes d'écume. */
-function choc(c: CanvasRenderingContext2D, x: number, y: number, wl: number, age: number, t: number): void {
-  rayons(c, x, y, 230, t, '#dff2ff', 0.55 * clamp01(1 - age / 0.35), 13);
-  anneauChoc(c, x, y, 8 + age * 460, 0.45, age / 0.55, '#ffffff', 7);
-  anneauChoc(c, x, wl + 3, 8 + age * 330, 0.18, age / 0.9, '#8fe0ff', 5);
-  volutes(c, x, y, t, {
-    n: 12,
-    large: 46,
-    haut: 70,
-    r: 15,
-    clair: '#6a6478',
-    sombre: '#2a2838',
-    vent: -26,
-    force: clamp01((age - 0.15) * 3) * clamp01(1.9 - age * 1.1),
+/** Les deux moitiés : la proue pique et disparaît, la poupe se dresse à la verticale, hésite, puis coule. */
+function casse(
+  g: CanvasRenderingContext2D,
+  n: ReturnType<typeof navire>,
+  x: number,
+  wl: number,
+  xb: number,
+  u: number,
+  t: number,
+): void {
+  if (u < 1.2) reflets(g, x, wl, n.L, t, 1 - u / 1.2);
+  g.save();
+  g.beginPath();
+  g.rect(-60, -100, 4000, wl + 101);
+  g.clip();
+  const vacille = u < 1.3 && h(Math.floor(u * 22)) < 0.25; // les lumières s'éteignent par à-coups
+  for (const cote of ['proue', 'poupe'] as const) {
+    const poupe = cote === 'poupe';
+    const leve = poupe ? 0.95 * lisse(u / 1.5) : 0.42 * lisse(u / 1.1);
+    const coule = poupe
+      ? n.L * (0.04 * lisse(u / 1.2) + 0.62 * clamp01((u - 1.35) / 1.5) ** 1.8)
+      : n.L * 0.42 * clamp01(u / 2) ** 1.7;
+    g.save();
+    g.translate(Math.round(x + xb + (poupe ? -1 : 1) * n.L * 0.03 * freine(u)), Math.round(wl + coule));
+    g.rotate(leve);
+    g.drawImage(moitieNavire(n, xb, cote, vacille || u > 1.4), -xb, -n.haut);
+    g.restore();
+  }
+  g.restore();
+  // l'eau bouillonne là où il s'enfonce
+  ecume(
+    g,
+    x + xb,
+    wl + 1,
+    n.L * (0.3 + 0.25 * clamp01(u)),
+    t,
+    2.2 * clamp01(u * 3) * clamp01((3.4 - u) / 1.2),
+  );
+}
+
+/** Le coup : boule de feu sur le pont, onde de choc sur la mer, tôles et planches, puis les gerbes de la cassure. */
+function choc(
+  g: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  wl: number,
+  age: number,
+  sep: number,
+  t: number,
+): void {
+  rayons(g, x, y, 260, t * 0.6, '#ffe9b0', 0.6 * clamp01(1 - age / 0.45), 13);
+  anneauChoc(g, x, y, 8 + age * 420, 0.5, age / 0.6, '#ffffff', 7);
+  anneauChoc(g, x, wl + 4, 10 + age * 260, 0.16, age / 1.2, '#8fe0ff', 5);
+  volutes(g, x, y, t, {
+    n: 16,
+    large: 50,
+    haut: 100,
+    r: 17,
+    clair: '#59546a',
+    sombre: '#1d1a2a',
+    vent: -34,
+    force: clamp01((age - 0.35) * 2) * clamp01(3 - age),
   });
-  explosion(c, x, y, age, 34, 0.7, 12);
-  explosion(c, x, wl - 6, age - (T_SEP - T_COUP), 26, 0.6, 50);
-  gravats(c, x, y, age, {
-    n: 70,
-    v: 240,
-    g0: 330,
-    c: ['#efe8d8', '#ffd27a', '#10131c', '#d9a441'],
+  explosion(g, x, y - 4, age, 40, 1.1, 12);
+  explosion(g, x + 14, y + 10, age - 0.35, 24, 0.9, 31);
+  explosion(g, x - 6, wl - 12, sep, 34, 1, 50);
+  gravats(g, x, y, age, {
+    n: 90,
+    v: 230,
+    g0: 260,
+    c: ['#c9d2e8', '#ffd27a', '#10131c', '#c2873c', '#8f98b4'],
     sol: wl + 4,
-    vie: 1.5,
+    vie: 2,
     taille: 5,
   });
-  // l'eau jaillit de part et d'autre quand la coque cède
-  const eau = age - (T_SEP - T_COUP);
   for (const d of [-1, 1])
-    gravats(c, x + d * 12, wl + 2, eau, {
-      n: 46,
-      v: 200,
-      g0: 380,
-      c: ['#ffffff', '#bfe6ff', '#6fb4e8'],
+    gravats(g, x + d * 10, wl + 2, sep, {
+      n: 90,
+      v: 230,
+      g0: 330,
+      c: ['#ffffff', '#bfe6ff', '#6fa8d8'],
       sol: wl + 6,
-      vie: 1.1,
-      taille: 4,
-      graine: 500 + d * 60,
+      vie: 1.5,
+      taille: 3,
+      graine: 500 + d * 90,
     });
+  // la balle, elle, rebondit, puis finit par flotter tranquillement
+  const vol = age / 1.5;
+  const bx = x + 118 * freine(vol);
+  const by =
+    vol < 1 ? y - Math.sin(vol * Math.PI) * 74 + (wl + 6 - y) * vol * vol : wl + 6 + Math.sin(t * 3) * 1.5;
+  if (vol > 1)
+    for (let i = 0; i < 5; i++) px(g, bx - 14 + i * 6 + Math.sin(t * 4 + i) * 2, by + 6, 5, 1, '#a8cdee');
+  grosseBalle(g, bx, by, 7, vol < 1 ? t * 14 : Math.sin(t * 2) * 0.4);
 }
 
-/** Les éclats de glace arrachés au pied de l'iceberg quand la coque le racle. */
-function glace(c: CanvasRenderingContext2D, x: number, y: number, age: number): void {
-  for (let i = 0; i < 30; i++) {
-    const vx = (h(i + 900) - 0.5) * 120;
-    const vy = -(30 + h(i + 910) * 110);
-    const py0 = y - 6 + vy * age + 220 * age * age;
-    if (py0 > y + 6) continue;
-    c.globalAlpha = 1 - clamp01(age / 1);
-    px(c, x + vx * age, py0, 2, 2, i % 2 ? '#ffffff' : '#bfe6ff');
+/** Les canots, pleins de rescapés : tout le monde est sauf. */
+function rescapes(g: CanvasRenderingContext2D, W: number, H: number, age: number, t: number): void {
+  const k = freine((age - 1.1) / 1);
+  for (const [x0, y0, gens] of [
+    [-40 + 96 * k, H * 0.93, [41, 44, 47]],
+    [W + 40 - 172 * k, H * 0.9, [61, 66, 68]],
+  ] as const) {
+    const y = Math.round(y0 + Math.sin(t * 2.4 + x0) * 1.5);
+    gens.forEach((n, i) =>
+      personnage(g, x0 - 16 + i * 13, y + 9, n, i === 1 ? 'pointe' : 'debout', t, x0 < W / 2 ? 1 : -1, 1.5),
+    );
+    for (let j = 0; j < 11; j++)
+      px(
+        g,
+        x0 - 27 + j,
+        y + j,
+        56 - j * 2,
+        1,
+        j < 2 ? '#eef3ff' : j === 5 ? '#c9a24a' : j % 3 ? '#a4adc8' : '#7d86a4',
+      );
+    for (let i = 0; i < 10; i++) px(g, x0 - 32 + i * 7 + Math.sin(t * 4 + i) * 2, y + 11, 6, 1, '#a8cdee');
   }
-  c.globalAlpha = 1;
-}
-
-/** Les bulles qui remontent de la coque éventrée. */
-function bulles(c: CanvasRenderingContext2D, x: number, wl: number, tau: number, t: number): void {
-  c.strokeStyle = '#bfe6ff';
-  c.lineWidth = 1;
-  for (let i = 0; i < 12; i++) {
-    const a = (t * 0.7 + h(i + 800)) % 1;
-    c.globalAlpha = 0.7 * (1 - a) * clamp01((tau - T_CHOC) / 0.2);
-    c.beginPath();
-    c.arc(x + (h(i + 810) - 0.5) * 70, wl + 3 - a * 14, 1 + h(i + 820) * 2, 0, Math.PI * 2);
-    c.stroke();
-  }
-  c.globalAlpha = 1;
 }

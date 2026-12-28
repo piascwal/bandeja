@@ -36,9 +36,7 @@ function impactSuper(
     // toujours le sol d'abord : la balle y tape, puis elle part (la scène finale s'ouvre sur ce choc)
     if (!fx.finale.declenchee) fx.finale.declenche(variante, sx, sy, cap);
     fx.abime(ev.x, ev.y, variante, temps);
-    fx.debris(sx, sy);
     fx.etincelles(sx, sy, 50, c, 170);
-    fx.poussiere(sx, sy, 30, '#ffb36a');
     fx.secousse = 12;
     fx.flash = 0.8;
   }

@@ -3,7 +3,7 @@
  * lui-même) : le choc (zoom sur l'impact, terrain qui casse), puis la scène de la
  * variante (la lune, le volcan, le satellite, la tour de Pise ou le Sphinx), puis
  * le bandeau du point. Voir `finale-vue.ts` pour le dessin. Les temps ci-dessous sont ceux de la scène, qui
- * avance à RYTHME_FINALE du temps réel : elle dure FINALE_FIN_S / RYTHME_FINALE s.
+ * avance à RYTHME_FINALE du temps réel, moins vite pendant ses ralentis (voir `dureeScene`).
  */
 export const RYTHME_FINALE = 0.7;
 export const CHOC_S = 0.55;
@@ -22,18 +22,44 @@ export interface Minutage {
   bandeau: number;
 }
 
-/** Le Titanic raconte une histoire (approche, esquive, coup de balle, coque coupée) : sa scène est plus longue. */
-export const TITANIC_FIN_S = 5.2;
+/** Le Titanic est un petit film (croisière, alerte, collision évitée, puis la balle) : sa scène est bien plus longue. */
+export const TITANIC_FIN_S = 11;
 /** L'erreur 404 : la balle vient fissurer l'écran, il plante (écran bleu), puis s'éteint comme un vieux téléviseur. */
 export const ERREUR_FIN_S = 4.3;
 
 const MINUTAGES: Record<number, Minutage> = {
-  6: { fondu: TITANIC_FIN_S - 0.35, fin: TITANIC_FIN_S, bandeau: TITANIC_FIN_S - 0.2 },
+  6: { fondu: TITANIC_FIN_S - 0.45, fin: TITANIC_FIN_S, bandeau: TITANIC_FIN_S - 0.2 },
   7: { fondu: ERREUR_FIN_S, fin: ERREUR_FIN_S, bandeau: ERREUR_FIN_S - 0.2 },
 };
 const MINUTAGE_STANDARD: Minutage = { fondu: LUNE_FIN_S, fin: FINALE_FIN_S, bandeau: BANDEAU_S };
 
 export const minutage = (variante: number): Minutage => MINUTAGES[variante] ?? MINUTAGE_STANDARD;
+
+/** Les ralentis d'une scène : entre deux instants (de la scène), le temps passe à cette vitesse. */
+type Ralenti = readonly [de: number, a: number, vitesse: number];
+/** On retient son souffle juste avant l'impact, puis on a le temps d'en voir les dégâts. */
+const RALENTIS: Record<number, readonly Ralenti[]> = {
+  1: [[1.95, 2.2, 0.32], [2.3, 3.45, 0.5]], // prettier-ignore
+  2: [[2.12, 2.3, 0.35], [2.6, 3.45, 0.5]], // prettier-ignore
+  3: [[2.6, 2.89, 0.32], [2.95, 3.45, 0.38]], // prettier-ignore
+  4: [[1.95, 2.24, 0.34], [2.32, 3.45, 0.5]], // prettier-ignore
+  5: [[2.35, 2.74, 0.36], [2.82, 3.45, 0.42]], // prettier-ignore
+  7: [[1, 1.22, 0.4], [1.28, 1.6, 0.45]], // prettier-ignore
+};
+
+/** La vitesse de la scène à cet instant. */
+export const rythme = (variante: number, t: number): number =>
+  RALENTIS[variante]?.find(([de, a]) => t >= de && t < a)?.[2] ?? RYTHME_FINALE;
+
+/** La durée réelle (s) d'une scène, ralentis compris. */
+export function dureeScene(variante: number): number {
+  const { fin } = minutage(variante);
+  const gagne = (RALENTIS[variante] ?? []).reduce(
+    (s, [de, a, v]) => s + (a - de) * (1 / v - 1 / RYTHME_FINALE),
+    0,
+  );
+  return fin / RYTHME_FINALE + gagne;
+}
 
 export class FinaleSuper {
   variante = 0;
@@ -59,7 +85,7 @@ export class FinaleSuper {
 
   maj(dt: number): void {
     if (!this.actif) return;
-    this.t += dt * RYTHME_FINALE;
+    this.t += dt * rythme(this.variante, this.t);
     if (this.t >= minutage(this.variante).fin) this.actif = false;
   }
 

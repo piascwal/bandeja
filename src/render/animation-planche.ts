@@ -50,7 +50,7 @@ function frappe(f: FicheAnims, s: Joueur, vj: VueJoueurs): ImageChoisie {
 
 /** Avant le coup : les images d'armé avancent avec la charge, ou à l'approche de la balle. */
 function arme(f: FicheAnims, jeu: Partie, s: Joueur, vj: VueJoueurs, dist: number): ImageChoisie {
-  vj.etat(s).cote = coteCoup(jeu, s, vj);
+  vj.etat(s).cote = coteCoup(jeu, s);
   const type = s.intent?.type;
   const anim: NomAnim =
     type === 'lobe' || type === 'amorti'

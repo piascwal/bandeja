@@ -82,51 +82,82 @@ export function decorDesert(
   g.drawImage(dunes(W + 40, H - sol + 30), -20, sol - 6);
 }
 
-/** Le Sphinx de profil, couché : corps de lion, pattes, némès rayé, nez intact. Regarde à droite. */
-export const SPHINX_PROFIL = { w: 236, h: 148, visage: [222, 42] as const };
+/** Le Sphinx de profil, couché : corps de lion, pattes étendues, némès rayé, nez intact. Regarde à droite. */
+export const SPHINX_PROFIL = { w: 240, h: 150, visage: [212, 42] as const };
+type Points = readonly (readonly [number, number])[];
+const CORPS: Points = [[5, 0], [3, 18], [8, 38], [22, 54], [42, 61], [66, 57], [96, 54], [126, 60], [150, 72], [176, 80], [194, 64], [196, 40], [198, 17], [228, 17], [236, 13], [238, 0]]; // prettier-ignore
+const NEMES: Points = [[158, 130], [166, 141], [180, 146], [194, 143], [201, 136], [200, 122], [194, 104], [196, 84], [200, 60], [184, 54], [164, 58], [144, 74], [146, 98], [151, 116]]; // prettier-ignore
+const VISAGE: Points = [[192, 138], [202, 136], [205, 128], [208, 124], [206, 120], [214, 110], [213, 107], [208, 106], [210, 102], [207, 100], [209, 97], [206, 94], [208, 88], [204, 83], [196, 82], [188, 90], [186, 112], [188, 130]]; // prettier-ignore
+
 export function profilSphinx(): HTMLCanvasElement {
   const { w, h: ht } = SPHINX_PROFIL;
-  return patine(
-    'sphinx',
-    w,
-    ht,
-    (c) => {
-      const f = (x: number, y: number, l: number, hh: number, col: string) => px(c, x, ht - y, l, hh, col);
-      // la croupe ronde, le dos, les pattes
-      for (let i = 0; i < 58; i++)
-        f(
-          4 + Math.round(30 * (1 - Math.sqrt(Math.max(0, 1 - (i / 58) ** 2)))),
-          i + 1,
-          70,
-          1,
-          i % 9 < 2 ? '#c08a40' : '#d8a854',
-        );
-      for (let x = 30; x < 180; x++)
-        f(x, 46 + Math.sin(x / 26) * 4, 1, 50, x % 23 < 2 ? '#b8823c' : '#deb060');
-      f(172, 78, 40, 78, '#d8a854');
-      for (let i = 0; i < 6; i++) f(172, 70 - i * 11, 40, 2, '#b8823c');
-      f(190, 15, 46, 15, '#e8c070');
-      f(226, 15, 10, 15, '#deb060');
-      for (const x of [228, 232]) f(x, 9, 1, 9, '#96602c');
-      // le némès, ses rayures bleues passées
-      for (let i = 0; i < 74; i++) {
-        const bombe = i > 60 ? (i - 60) ** 2 / 9 : 0;
-        f(156 + bombe * 0.8, 72 + i, 44 - bombe * 1.4, 1, i % 8 < 4 ? '#4a86a0' : '#deb060');
+  return patine('sphinx', w, ht, (c) => sculpte(c, ht), 1.6);
+}
+
+function sculpte(c: CanvasRenderingContext2D, ht: number): void {
+  const chemin = (pts: Points) => {
+    c.beginPath();
+    for (const [x, y] of pts) c.lineTo(x, ht - y);
+    c.closePath();
+  };
+  const taille = (pts: Points, detail: () => void) => {
+    c.save();
+    chemin(pts);
+    c.clip();
+    detail();
+    c.restore();
+  };
+  const ovale = (x: number, y: number, rx: number, ry: number, col: string) => {
+    c.fillStyle = col;
+    c.beginPath();
+    c.ellipse(x, ht - y, rx, ry, 0, 0, Math.PI * 2);
+    c.fill();
+  };
+  // le corps, taillé dans la roche : des strates, plus sombres vers le bas
+  taille(CORPS, () => {
+    px(c, 0, 0, 240, ht, '#d6a652');
+    px(c, 0, ht - 26, 240, 26, '#c08a40');
+    ovale(110, 46, 70, 16, '#e2b768'); // le flanc éclairé
+    ovale(176, 40, 24, 40, '#e2b768'); // l'épaule
+    ovale(44, 26, 41, 35, '#a8743a'); // le pli de la cuisse...
+    ovale(41, 27, 38, 33, '#dcb060'); // ... et la cuisse
+    ovale(36, 36, 24, 18, '#ecc67c');
+    ovale(66, 5, 26, 9, '#a8743a');
+    ovale(66, 5, 24, 7, '#e2b768'); // la patte arrière
+    px(c, 180, ht - 18, 60, 2, '#a8743a');
+    ovale(214, 9, 26, 7, '#ecc67c'); // la patte avant
+    for (const x of [224, 229, 234]) px(c, x, ht - 11, 1, 9, '#8a5a2c');
+    for (let y = 8; y < 76; y += 9)
+      for (let x = 0; x < 200; x++)
+        if (h(x * 0.13 + y) > 0.24) px(c, x, ht - y - Math.sin(x / 19 + y) * 2.4, 1, 1, '#b07c3a');
+  });
+  taille(NEMES, () => {
+    // les rayures rayonnent depuis le front et retombent sur l'épaule
+    for (let y = 0; y < ht; y++)
+      for (let x = 140; x < 204; x++) {
+        const k = Math.floor((ht - y + (200 - x) * 0.55) / 5) % 2;
+        px(c, x, y, 1, 1, k ? '#4a86a0' : '#ecc67c');
       }
-      // le visage
-      f(196, 136, 26, 62, '#f2d088');
-      f(194, 138, 28, 7, '#c08a40');
-      f(218, 74, 6, 2, '#c08a40');
-      f(222, 116, 7, 16, '#f2d088');
-      f(220, 103, 10, 5, '#deb060');
-      f(209, 119, 9, 4, '#fff6e0');
-      f(214, 119, 4, 4, '#2a1a10');
-      f(207, 124, 13, 2, '#96602c');
-      f(212, 92, 10, 2, '#96602c');
-      f(204, 78, 14, 5, '#deb060');
-    },
-    1.5,
-  );
+    c.globalAlpha = 0.35;
+    ovale(146, 92, 14, 52, '#3a2010');
+    c.globalAlpha = 1;
+  });
+  taille(VISAGE, () => {
+    px(c, 180, 0, 40, ht, '#f0cf8c');
+    ovale(198, 108, 7, 8, '#fae2a8'); // la pommette
+    px(c, 186, ht - 139, 20, 5, '#c08a40'); // le bandeau
+    px(c, 186, ht - 92, 12, 12, '#d6a652'); // la mâchoire à l'ombre
+  });
+  ovale(190, 110, 3, 6, '#d6a652'); // l'oreille
+  ovale(190, 110, 1, 3, '#96602c');
+  px(c, 199, ht - 126, 9, 2, '#7a4a24'); // le sourcil
+  px(c, 200, ht - 121, 6, 4, '#fff6e0');
+  px(c, 203, ht - 121, 3, 4, '#241408');
+  px(c, 192, ht - 118, 8, 2, '#2f5f80'); // le khôl
+  px(c, 209, ht - 109, 3, 2, '#96602c'); // la narine
+  px(c, 203, ht - 100, 6, 1, '#7a4a24'); // la bouche
+  px(c, 194, ht - 148, 4, 10, '#ecc67c'); // le cobra du front
+  px(c, 195, ht - 149, 5, 3, '#deb060');
 }
 
 /** La tête de face, sculptée : coiffe rayée, bandeau, joues, menton. Origine au centre (95, 100). */

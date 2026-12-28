@@ -48,7 +48,7 @@ function desert(v: Vue, f: FinaleSuper, tau: number): void {
   visiteurs(g, W, sol, tau, f.t, Math.max(1, Math.round((H / 200) * 1.3)));
   const pos = (q: number): [number, number] => {
     const p = (tau - q) / GROS_PLAN;
-    return [W * 1.05 - (W * 1.05 - vx - 30) * p, H * 0.02 + (vy - H * 0.02) * p * Math.abs(p)];
+    return [W * 1.05 - (W * 1.05 - vx - 14) * p, H * 0.02 + (vy - H * 0.02) * p * Math.abs(p)];
   };
   comete(g, pos, 5, f.t, FLAMMES[5]!, 0.2);
   g.restore();
@@ -277,7 +277,7 @@ function badauds(g: CanvasRenderingContext2D, W: number, H: number, tau: number,
     const fuite: 1 | -1 = gauche ? -1 : 1;
     const x = W * fx + (age > 0 ? fuite * age * (60 + h(n) * 40) : 0);
     const attitude: Attitude = age > 0.05 ? 'court' : tau > ETONNE ? 'pointe' : 'photo';
-    personnage(g, x, H - 10, n, attitude, t, attitude === 'court' ? fuite : gauche ? 1 : -1, 2);
+    personnage(g, x, H - 8, n, attitude, t, attitude === 'court' ? fuite : gauche ? 1 : -1, 2);
     if (tau > ETONNE) surpris(g, x, H - 10, t, n, 2);
   }
 }

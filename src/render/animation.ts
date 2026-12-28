@@ -39,9 +39,13 @@ const RELEVE = 0.2;
 const doux = (k: number): number => k * k * (3 - 2 * k);
 const borne = (k: number): number => Math.min(1, Math.max(0, k));
 
-/** Coup droit ou revers selon le côté de la balle. */
-export const coteCoup = (jeu: Partie, s: Joueur, vj: VueJoueurs): 'droit' | 'revers' =>
-  jeu.balle.y >= s.y === vj.regard(s) > 0 ? 'droit' : 'revers';
+/**
+ * Coup droit ou revers, d'après le dessin : le bras de la raquette est du côté de la caméra, et il y reste quand le
+ * dessin est retourné. Une balle entre le joueur et la caméra se joue donc en coup droit, qu'il regarde à gauche ou
+ * à droite.
+ */
+export const coteCoup = (jeu: Partie, s: Joueur): 'droit' | 'revers' =>
+  jeu.balle.y >= s.y ? 'droit' : 'revers';
 
 /** Le geste : la pose d'armé bascule vers l'avant, puis le corps se détend. */
 function frappe(s: Joueur, vj: VueJoueurs): Allure {
@@ -132,7 +136,7 @@ export function allureJoueur(jeu: Partie, s: Joueur, vj: VueJoueurs): Allure {
   if (prepare) {
     // plus le coup est chargé, plus il se ramasse vers l'arrière, prêt à se détendre
     const c = s.intent ? s.charge : 0;
-    const cote = coteCoup(jeu, s, vj);
+    const cote = coteCoup(jeu, s);
     vj.etat(s).cote = cote;
     return {
       ...DEBOUT,
