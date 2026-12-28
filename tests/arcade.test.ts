@@ -42,31 +42,33 @@ describe('un jeu d’arcade : on touche presque toujours la balle', () => {
 });
 
 describe('les boutons', () => {
-  it('FRAPPE dans le coin, CHANGE à sa gauche, LOBE au-dessus, AMORTI au-dessus de CHANGE', () => {
+  it('en éventail autour de FRAPPE, assez grands et assez espacés pour le pouce', () => {
     const solo = zonesBoutons(400, 200, { change: true, service: false });
     expect(Object.keys(solo).sort()).toEqual(['amorti', 'change', 'lobe', 'plat', 'smash']);
     const { plat, change, lobe, amorti, smash } = solo;
-    for (const r of [change, lobe, amorti, smash]) expect(r!.r).toBeLessThanOrEqual(13);
-    // FRAPPE, sans cesse touché, est le plus grand, sans mordre sur ses voisins
-    expect(plat!.r).toBeGreaterThan(13);
-    expect(plat!.y - lobe!.y).toBeGreaterThan(plat!.r + lobe!.r);
-    expect(plat!.x - change!.x).toBeGreaterThan(plat!.r + change!.r);
-    expect(change!.y).toBe(plat!.y);
-    expect(change!.x).toBeLessThan(plat!.x);
-    expect(lobe!.x).toBe(plat!.x);
-    expect(lobe!.y).toBeLessThan(plat!.y);
-    expect(amorti!.x).toBe(change!.x);
-    expect(amorti!.y).toBe(lobe!.y);
-    expect(smash!.x).toBe(lobe!.x);
+    const tous = Object.values(solo);
+    for (const r of tous) {
+      expect(r.r).toBeGreaterThanOrEqual(18);
+      // tout entier à l'écran, sous le tableau des scores
+      expect(r.x + r.r).toBeLessThanOrEqual(400);
+      expect(r.y + r.r).toBeLessThanOrEqual(200);
+      expect(r.y - r.r).toBeGreaterThan(28);
+      for (const o of tous)
+        if (o !== r) expect(Math.hypot(o.x - r.x, o.y - r.y) - o.r - r.r).toBeGreaterThanOrEqual(8);
+    }
+    // FRAPPE, sans cesse touché, est le plus grand, dans le coin
+    for (const r of [change, lobe, amorti, smash]) {
+      expect(r!.r).toBeLessThan(plat!.r);
+      expect(r!.x + r!.y).toBeLessThan(plat!.x + plat!.y);
+    }
+    expect(change!.x).toBeLessThan(amorti!.x);
+    expect(amorti!.x).toBeLessThan(lobe!.x);
     expect(smash!.y).toBeLessThan(lobe!.y);
-    // le coin : FRAPPE est le bouton le plus en bas à droite
-    for (const r of [change, lobe, amorti, smash]) expect(r!.x + r!.y).toBeLessThan(plat!.x + plat!.y);
     // à plusieurs : pas de CHANGE, AMORTI descend à gauche de FRAPPE, LOBE reste au-dessus
     const multi = zonesBoutons(400, 200, { change: false, service: false });
     expect(multi.change).toBeUndefined();
     expect(multi.amorti).toEqual(change);
     expect(multi.lobe!.y).toBeLessThan(multi.plat!.y);
-    expect(multi.lobe!.x).toBe(multi.plat!.x);
     // au service : PLAT dans le coin, COUPE au-dessus
     const serv = zonesBoutons(400, 200, { change: false, service: true });
     expect(Object.keys(serv).sort()).toEqual(['amorti', 'plat']);

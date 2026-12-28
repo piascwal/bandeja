@@ -9,15 +9,16 @@ import { construitDecor, type Decor } from '@render/decor';
 import { Effets } from '@render/effets';
 import { MemoireHud } from '@render/hud-memoire';
 import { C } from '@render/palette';
-import { chargePlanches, type Planche } from '@render/planches';
 import { Projection } from '@render/projection';
 import { VueJoueurs } from '@render/regard';
 import { chargeSprites, type SpritesEquipe } from '@render/sprites';
 import { boutonSous, type ZoneBouton } from '@render/ui';
 import type { Vue } from '@render/vue';
 import { joueEvenements } from './evenements';
+import type { EcranUI } from './ecrans';
 import { estAutonome, PleinEcranAuPremierGeste } from './plein-ecran';
 import { chargePreferences, sauvePreferences, type Preferences } from './preferences';
+import { ChoixEquipes } from './choix-equipes';
 import { ParcoursLan } from './parcours-lan';
 import { MiseAJour } from './mise-a-jour';
 import { codeDuLien } from '@piascwal/lan-kit';
@@ -25,18 +26,6 @@ import { PasseScene } from './passe-scene';
 import { Ralenti } from './ralenti';
 import { rendu } from './rendu';
 import { Transition } from '@render/transition';
-
-export type EcranUI =
-  | 'menu'
-  | 'reglages'
-  | 'commandes'
-  | 'multi-choix'
-  | 'ligne'
-  | 'lan-liste'
-  | 'lan-salon'
-  | 'jeu'
-  | 'pause'
-  | 'fin';
 
 /**
  * L'application : canevas et mise à l'échelle, boucle de jeu à pas fixe,
@@ -67,7 +56,7 @@ export class BandejaApp {
   portrait = false;
   decor: Decor | null = null;
   sprites: [SpritesEquipe, SpritesEquipe] | null = null;
-  planches: (Planche | null)[] = [];
+  readonly choixEquipes = new ChoixEquipes(this);
   jeu: Partie;
   ecranUI: EcranUI = 'menu';
   /** onglet de l'aide des commandes dans les réglages */
@@ -112,14 +101,15 @@ export class BandejaApp {
       basculePause: () => {
         if (this.ecranUI === 'commandes') this.ecranUI = 'reglages';
         else if (this.ecranUI === 'reglages') this.ouvreReglages(false);
-        else if (this.ecranUI === 'multi-choix') this.ecranUI = 'menu';
+        else if (this.ecranUI === 'multi-choix' || this.ecranUI === 'equipes') this.ecranUI = 'menu';
         else if (this.ecranUI === 'ligne') this.lan.ligne.retour();
         else if (this.ecranUI === 'lan-liste' || this.ecranUI === 'lan-salon') this.lan.quitte();
         else if (this.ecranUI === 'jeu' || this.ecranUI === 'pause') this.pause(this.ecranUI === 'jeu');
       },
       valide: () => {
         if (this.ralenti.actif || this.effets.finale.actif) this.passeRalenti();
-        else if (this.ecranUI === 'menu' || (this.ecranUI === 'fin' && !this.lan.actif)) this.lanceMatch();
+        else if (this.ecranUI === 'menu') this.choixEquipes.ouvre();
+        else if (this.ecranUI === 'equipes' || (this.ecranUI === 'fin' && !this.lan.actif)) this.lanceMatch();
         else if (this.ecranUI === 'pause') this.pause(false);
       },
       appuiInterface: (p) => this.appuiInterface(p),
@@ -129,7 +119,7 @@ export class BandejaApp {
   /** Charge les dessins, cale l'écran et lance la boucle. */
   async demarre(): Promise<void> {
     const base = import.meta.env.BASE_URL;
-    [this.sprites, this.planches] = await Promise.all([chargeSprites(base), chargePlanches(base)]);
+    [this.sprites] = await Promise.all([chargeSprites(base), this.choixEquipes.charge(base)]);
     window.addEventListener('resize', () => this.dispose());
     window.addEventListener('orientationchange', () => setTimeout(() => this.dispose(), 120));
     document.addEventListener('visibilitychange', () => {

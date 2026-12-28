@@ -14,6 +14,7 @@ import { dessineAttente } from '@render/lan-etats';
 import { dessineListe } from '@render/lan-liste';
 import { dessineSalon } from '@render/lan-salon';
 import { dessineCommandesAide } from '@render/commandes-aide';
+import { dessineEquipes } from '@render/equipes-vue';
 import { dessineReglages } from '@render/reglages';
 import { dessineDemarrage, dessineFin, dessineMenu, dessinePause, dessinePortrait } from '@render/menus';
 import { C } from '@render/palette';
@@ -55,6 +56,7 @@ export function rendu(app: BandejaApp, t: number): void {
   if (!app.decor || !app.sprites) return;
   const horsMatch =
     ecranUI === 'menu' ||
+    ecranUI === 'equipes' ||
     ecranUI === 'multi-choix' ||
     ecranUI === 'ligne' ||
     ecranUI === 'reglages' ||
@@ -80,7 +82,7 @@ export function rendu(app: BandejaApp, t: number): void {
     jeu: rejeu ? app.ralenti.jeu : jeu,
     decor: app.decor,
     sprites: app.sprites,
-    planches: app.planches,
+    planches: app.choixEquipes.planches,
     effets: rejeu ? app.ralenti.effets : effets,
     vueJoueurs: rejeu ? app.ralenti.vue : app.vueJoueurs,
     enMatch: !horsMatch && !rejeu,
@@ -92,7 +94,7 @@ export function rendu(app: BandejaApp, t: number): void {
   }
   if (effets.depart && !horsMatch && !rejeu) {
     const d = effets.depart;
-    dessineDepart(v, d, app.planches[d.id] ?? null, app.sprites[d.eq]);
+    dessineDepart(v, d, app.choixEquipes.planches[d.id] ?? null, app.sprites[d.eq]);
   }
   if (effets.banniere && !horsMatch && !rejeu) dessineBanniere(v, effets.banniere);
 
@@ -114,7 +116,7 @@ export function rendu(app: BandejaApp, t: number): void {
       });
   } else if (ecranUI === 'menu') {
     const actions = {
-      joue: () => app.lanceMatch(),
+      joue: () => app.choixEquipes.ouvre(),
       niveauSuivant: () => app.niveauSuivant(),
       jeuxSuivants: () => app.jeuxSuivants(),
       reglages: () => app.ouvreReglages(true),
@@ -129,6 +131,8 @@ export function rendu(app: BandejaApp, t: number): void {
         onPlusTard: () => app.maj.plusTard(),
       });
     else if (app.maj.refusee) dessineRappelMiseAJour(v, app.boutons, () => app.maj.rouvre());
+  } else if (ecranUI === 'equipes') {
+    dessineEquipes(v, app.boutons, app.choixEquipes.vue(t), t);
   } else if (ecranUI === 'multi-choix') {
     dessineChoix(v, app.boutons, app.lan.ligne.vueChoix());
   } else if (ecranUI === 'ligne') {

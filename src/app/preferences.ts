@@ -1,4 +1,5 @@
 import { JEUX, NIVEAUX } from '@core/constants';
+import { EQUIPES_DEFAUT, lisEquipes, type Equipes } from '@render/personnages';
 
 export interface Preferences {
   /** indice dans NIVEAUX */
@@ -14,6 +15,8 @@ export interface Preferences {
   secoussesReduites: boolean;
   /** nom affiché aux autres joueurs en réseau : majuscules, chiffres et espaces, 14 caractères au plus */
   nom: string;
+  /** le personnage de chaque siège */
+  equipes: Equipes;
   /** par niveau */
   victoires: number[];
   matchs: number[];
@@ -35,6 +38,7 @@ const DEFAUT = (): Preferences => ({
   bandeCommandes: false,
   secoussesReduites: false,
   nom: nomAuHasard(),
+  equipes: EQUIPES_DEFAUT,
   victoires: [0, 0, 0],
   matchs: [0, 0, 0],
 });
@@ -58,6 +62,7 @@ export function lisPreferences(brut: string | null): Preferences {
     if (typeof o.bandeCommandes === 'boolean') p.bandeCommandes = o.bandeCommandes;
     if (typeof o.secoussesReduites === 'boolean') p.secoussesReduites = o.secoussesReduites;
     if (typeof o.nom === 'string' && NOM_SUR.test(o.nom)) p.nom = o.nom;
+    p.equipes = lisEquipes(o.equipes);
     p.victoires = compteurs(o.victoires);
     p.matchs = compteurs(o.matchs);
   } catch {

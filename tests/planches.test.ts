@@ -4,7 +4,9 @@ import { pas } from '@core/partie';
 import { coteCoup } from '../src/render/animation';
 import { choisitImage } from '../src/render/animation-planche';
 import { enFente, passage, seFend } from '../src/render/fente';
-import { ANIMATIONS, FENTES, lisFiche, PERSONNAGES } from '../src/render/planches';
+import { ANIMATIONS, FENTES, lisFiche } from '../src/render/planches';
+import { EQUIPES_DEFAUT, lisEquipes, PERSONNAGES, place, tireEquipes } from '../src/render/personnages';
+import { pageCases } from '../src/render/equipes-vue';
 import { VueJoueurs } from '../src/render/regard';
 import { frappeurImmobile, partieTest } from './outils';
 
@@ -15,8 +17,7 @@ const lis = (p: string): unknown => structuredClone(FICHES[`../public/anims/${p}
 
 describe('les planches animées', () => {
   it('chaque personnage déclaré a une planche et une fiche valides', () => {
-    for (const p of PERSONNAGES) {
-      if (!p) continue;
+    for (const { id: p } of PERSONNAGES) {
       expect(IMAGES).toHaveProperty([`../public/anims/${p}/planche.png`]);
       expect(lisFiche(lis(p)), p).not.toBeNull();
     }
@@ -30,7 +31,7 @@ describe('les planches animées', () => {
     expect(lisFiche(f)).toBeNull();
   });
 
-  const dessines = PERSONNAGES.filter((p) => p !== null);
+  const dessines = PERSONNAGES.map((p) => p.id);
   it.each(dessines)(
     '%s : pendant un match entier, l’image choisie existe toujours et les gestes varient',
     (p) => {
@@ -99,5 +100,32 @@ describe('la fente', () => {
     expect(enFente(lisFiche(lis('mat'))!, 'revers', true)).toBe('revers-fente');
     expect(enFente(lisFiche(lis('mar-1'))!, 'revers', true)).toBe('revers');
     expect(enFente(lisFiche(lis('mat'))!, 'lobe', true)).toBe('lobe');
+  });
+});
+
+describe('le choix des équipes', () => {
+  it('prendre un personnage déjà placé échange les deux places', () => {
+    expect(place(['mat', 'roro', 'mar-1', 'lolo'], 0, 'lolo')).toEqual(['lolo', 'roro', 'mar-1', 'mat']);
+    expect(place(['mat', 'roro', 'mar-1', 'lolo'], 1, 'roro')).toEqual(['mat', 'roro', 'mar-1', 'lolo']);
+  });
+
+  it('le hasard donne quatre personnages différents', () => {
+    let g = 1;
+    const rng = () => (g = (g * 16807) % 2147483647) / 2147483647;
+    for (let i = 0; i < 50; i++) expect(new Set(tireEquipes(rng)).size).toBe(4);
+  });
+
+  it('des équipes abîmées reviennent à celles d’origine', () => {
+    for (const v of [undefined, ['mat'], ['mat', 'mat', 'roro', 'lolo'], ['mat', 'roro', 'mar-1', 'x']])
+      expect(lisEquipes(v)).toEqual(EQUIPES_DEFAUT);
+    expect(lisEquipes(['lolo', 'mat', 'roro', 'mar-1'])).toEqual(['lolo', 'mat', 'roro', 'mar-1']);
+  });
+
+  it('la rangée tourne les pages quand il y a plus de personnages que de cases', () => {
+    expect(pageCases(4, 200, 0)).toEqual({ de: 0, a: 4, fleches: false });
+    const p = pageCases(14, 300, 99);
+    expect(p.fleches).toBe(true);
+    expect(p.a).toBe(14);
+    expect(pageCases(14, 300, 0).de).toBe(0);
   });
 });

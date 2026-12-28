@@ -3,6 +3,8 @@
  * (`anims.json`), un dossier par personnage dans `public/anims/`. Un personnage sans planche garde les poses fixes
  * de `sprites.ts`. Le nombre d'images par animation est libre : il se lit toujours dans la fiche.
  */
+import type { Personnage } from './personnages';
+
 export const ANIMATIONS = [
   'attente',
   'course',
@@ -53,11 +55,6 @@ export interface FicheAnims {
 export interface Planche extends FicheAnims {
   image: CanvasImageSource;
 }
-
-/** Le personnage de chaque siège (0 et 1 : votre équipe) ; null : le joueur dessiné d'origine, à la couleur de l'équipe. */
-export const PERSONNAGES: readonly (string | null)[] = ['mat', 'roro', 'mar-1', 'lolo'];
-/** La taille des personnages qui ne sont pas des adultes (1 : un adulte). */
-const TAILLES: Record<string, number> = { 'mar-1': 0.8 };
 
 const nombre = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
 
@@ -112,9 +109,6 @@ async function chargePlanche(dossier: string, taille: number): Promise<Planche |
   }
 }
 
-/** Les planches de chaque siège, null pour ceux qui gardent les poses fixes. */
-export async function chargePlanches(base: string): Promise<(Planche | null)[]> {
-  return Promise.all(
-    PERSONNAGES.map((p) => (p ? chargePlanche(`${base}anims/${p}/`, TAILLES[p] ?? 1) : null)),
-  );
-}
+/** Charge la planche d'un personnage ; null si elle manque (il garde alors les poses fixes). */
+export const chargePersonnage = ({ id, taille }: Personnage, base: string): Promise<Planche | null> =>
+  chargePlanche(`${base}anims/${id}/`, taille);
