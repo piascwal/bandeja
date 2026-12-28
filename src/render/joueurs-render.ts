@@ -38,7 +38,7 @@ export function dessineAnime(v: Vue, jeu: Partie, s: Joueur, p: Planche, vj: Vue
   const [sx, sy] = v.K.proj(s.x, s.y, s.saut);
   const f = vj.regard(s) > 0 ? 1 : -1;
   const { anim, i, haut } = choisitImage(p, jeu, s, vj);
-  const im = p.anims[anim].images[i]!;
+  const im = p.anims[anim]!.images[i]!;
   const e = (HAUT_JOUEUR * TAILLE_PLANCHE) / p.hauteur;
   g.save();
   g.translate(sx, sy - haut);

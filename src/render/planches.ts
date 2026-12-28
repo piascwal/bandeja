@@ -22,6 +22,10 @@ export const ANIMATIONS = [
 ] as const;
 export type NomAnim = (typeof ANIMATIONS)[number];
 
+/** Les coups en fente, quand la balle passe loin du corps : facultatifs, sans eux on joue le coup normal. */
+export const FENTES = ['coup-droit-fente', 'revers-fente', 'bandeja-fente', 'smash-fente'] as const;
+export type NomFente = (typeof FENTES)[number];
+
 /** Une image : son rectangle dans la planche et son point d'appui (milieu des pieds, ligne du sol). */
 export interface ImageAnim {
   x: number;
@@ -43,7 +47,7 @@ export interface Anim {
 export interface FicheAnims {
   /** hauteur (px de la planche) du personnage debout */
   hauteur: number;
-  anims: Record<NomAnim, Anim>;
+  anims: Record<NomAnim, Anim> & Partial<Record<NomFente, Anim>>;
 }
 
 export interface Planche extends FicheAnims {
@@ -63,22 +67,32 @@ function lisImage(o: unknown): ImageAnim | null {
   return { x: i.x, y: i.y, w: i.w, h: i.h, ax: i.ax, ay: i.ay };
 }
 
+/** Lit une animation ; null si elle manque ou si une valeur est abîmée. */
+function lisAnim(a: Partial<Anim> | undefined): Anim | null {
+  if (!a || !Array.isArray(a.images) || a.images.length === 0) return null;
+  const images = a.images.map(lisImage);
+  if (images.some((i) => i === null)) return null;
+  return {
+    images: images as ImageAnim[],
+    fps: nombre(a.fps) && a.fps > 0 ? a.fps : 10,
+    boucle: a.boucle === true,
+    impact: nombre(a.impact) ? Math.min(images.length - 1, Math.max(0, Math.floor(a.impact))) : 0,
+  };
+}
+
 /** Lit une fiche ; null s'il manque une animation ou si une valeur est abîmée (le repli prend alors le relais). */
 export function lisFiche(o: unknown): FicheAnims | null {
   const f = o as { hauteur?: unknown; anims?: Record<string, Partial<Anim> | undefined> } | null;
   if (!f || !nombre(f.hauteur) || f.hauteur <= 0 || !f.anims) return null;
-  const anims = {} as Record<NomAnim, Anim>;
+  const anims = {} as FicheAnims['anims'];
   for (const nom of ANIMATIONS) {
-    const a = f.anims[nom];
-    if (!a || !Array.isArray(a.images) || a.images.length === 0) return null;
-    const images = a.images.map(lisImage);
-    if (images.some((i) => i === null)) return null;
-    anims[nom] = {
-      images: images as ImageAnim[],
-      fps: nombre(a.fps) && a.fps > 0 ? a.fps : 10,
-      boucle: a.boucle === true,
-      impact: nombre(a.impact) ? Math.min(images.length - 1, Math.max(0, Math.floor(a.impact))) : 0,
-    };
+    const a = lisAnim(f.anims[nom]);
+    if (!a) return null;
+    anims[nom] = a;
+  }
+  for (const nom of FENTES) {
+    const a = lisAnim(f.anims[nom]);
+    if (a) anims[nom] = a;
   }
   return { hauteur: f.hauteur, anims };
 }

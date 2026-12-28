@@ -12,6 +12,8 @@ interface Visuel {
   /** l'animation du coup en cours (personnages à planches), et le geste à l'image précédente */
   anim: NomAnim | null;
   swing: number;
+  /** il se fend pour aller chercher la balle : gardé jusqu'à la fin du geste */
+  fente: boolean;
   /** demi-tour en cours : 0 (de profil fermé) → 1 (ouvert) */
   ouvert: number;
 }
@@ -42,7 +44,15 @@ export class VueJoueurs {
   etat(s: Joueur): Visuel {
     let e = this.etats.get(s.id);
     if (!e) {
-      e = { regard: this.sens * s.face, court: false, cote: 'droit', anim: null, swing: 0, ouvert: 1 };
+      e = {
+        regard: this.sens * s.face,
+        court: false,
+        cote: 'droit',
+        anim: null,
+        swing: 0,
+        fente: false,
+        ouvert: 1,
+      };
       this.etats.set(s.id, e);
     }
     return e;

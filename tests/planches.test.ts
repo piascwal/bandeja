@@ -3,7 +3,8 @@ import { PAS } from '@core/constants';
 import { pas } from '@core/partie';
 import { coteCoup } from '../src/render/animation';
 import { choisitImage } from '../src/render/animation-planche';
-import { ANIMATIONS, lisFiche, PERSONNAGES } from '../src/render/planches';
+import { enFente, passage, seFend } from '../src/render/fente';
+import { ANIMATIONS, FENTES, lisFiche, PERSONNAGES } from '../src/render/planches';
 import { VueJoueurs } from '../src/render/regard';
 import { frappeurImmobile, partieTest } from './outils';
 
@@ -44,11 +45,13 @@ describe('les planches animées', () => {
         vue.majTous(jeu);
         for (const s of jeu.joueurs) {
           const c = choisitImage(fiche, jeu, s, vue);
-          if (!fiche.anims[c.anim].images[c.i]) throw new Error(`${c.anim} ${c.i}`);
+          if (!fiche.anims[c.anim]!.images[c.i]) throw new Error(`${c.anim} ${c.i}`);
           vus.add(c.anim);
         }
       }
       expect(ANIMATIONS.filter((a) => vus.has(a)).length).toBeGreaterThanOrEqual(10);
+      // les fentes de sa planche servent en match, et celui qui n'en a pas joue le coup normal
+      expect(FENTES.some((a) => vus.has(a))).toBe(FENTES.some((a) => fiche.anims[a]));
     },
   );
 });
@@ -66,4 +69,35 @@ describe('coup droit ou revers', () => {
       expect(coteCoup(jeu, s)).toBe('revers');
     },
   );
+});
+
+describe('la fente', () => {
+  const balleVers = (ecart: number) => {
+    const jeu = partieTest({ mode: 'match', sieges: [0], aide: true }, 5);
+    const s = jeu.joueurs[0]!;
+    jeu.phase = 'jeu';
+    Object.assign(s, { x: 5, y: 5, vx: 0, vy: 0, saut: 0 });
+    Object.assign(jeu.balle, { x: 6, y: 5 + ecart, vx: -8, vy: 0, camp: 0, service: false });
+    return { jeu, s };
+  };
+
+  it('mesure à quelle distance du corps la balle va passer', () => {
+    const { jeu, s } = balleVers(0.8);
+    expect(passage(jeu, s)).toBeCloseTo(0.8);
+    jeu.balle.x = 12; // encore loin : trop tôt pour juger
+    expect(passage(jeu, s)).toBe(0);
+  });
+
+  it('se fend si la balle passe loin, pas si elle vient sur lui', () => {
+    const loin = balleVers(0.8);
+    const pres = balleVers(0.2);
+    expect(seFend(loin.jeu, loin.s, false)).toBe(true);
+    expect(seFend(pres.jeu, pres.s, false)).toBe(false);
+  });
+
+  it('une planche sans fente joue le coup normal', () => {
+    expect(enFente(lisFiche(lis('mat'))!, 'revers', true)).toBe('revers-fente');
+    expect(enFente(lisFiche(lis('mar-1'))!, 'revers', true)).toBe('revers');
+    expect(enFente(lisFiche(lis('mat'))!, 'lobe', true)).toBe('lobe');
+  });
 });
