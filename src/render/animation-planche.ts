@@ -2,13 +2,13 @@ import { HAUT_SMASH } from '@core/constants';
 import { DUREE_PLONGEON } from '@core/plongeon';
 import type { Coup, Joueur, Partie } from '@core/types';
 import { allegement, APPROCHE_COUP, coteCoup, sautDeJoie } from './animation';
-import { enFente, seFend } from './fente';
-import type { FicheAnims, NomAnim, NomFente } from './planches';
+import { dessinDuCoup, manieres } from './manieres';
+import type { FicheAnims, NomAnim, NomVariante } from './planches';
 import type { VueJoueurs } from './regard';
 
 /** L'image à montrer : l'animation, l'indice de son image, et la hauteur (px du décor) que le jeu ajoute. */
 export interface ImageChoisie {
-  anim: NomAnim | NomFente;
+  anim: NomAnim | NomVariante;
   i: number;
   haut: number;
 }
@@ -42,7 +42,7 @@ function animDuCoup(coup: Coup | null, vj: VueJoueurs, s: Joueur): NomAnim {
 /** Pendant le coup : la fin du geste, à partir de l'impact (la balle vient de partir). */
 function frappe(f: FicheAnims, s: Joueur, vj: VueJoueurs): ImageChoisie {
   const e = vj.etat(s);
-  const anim = enFente(f, e.anim ?? 'coup-droit', e.fente);
+  const anim = dessinDuCoup(f, e.anim ?? 'coup-droit', e.manieres);
   const { images, impact } = f.anims[anim]!;
   const k = 1 - s.swing;
   const haut =
@@ -61,7 +61,7 @@ function arme(f: FicheAnims, jeu: Partie, s: Joueur, vj: VueJoueurs, dist: numbe
         ? 'bandeja'
         : animDuCoup(null, vj, s);
   const avance = Math.max(s.intent ? s.charge : 0, 1 - dist / APPROCHE_COUP);
-  const anim = enFente(f, coup, vj.etat(s).fente);
+  const anim = dessinDuCoup(f, coup, vj.etat(s).manieres);
   // l'image d'impact est réservée au coup
   const { impact } = f.anims[anim]!;
   return { anim, i: borne(avance * impact, impact), haut: 0 };
@@ -125,8 +125,8 @@ export function retientGeste(jeu: Partie, s: Joueur, vj: VueJoueurs): void {
   if (s.swing > e.swing && s.swing > 0.5) {
     const b = jeu.balle;
     e.anim = b.service ? 'service' : b.super > 0 ? 'smash' : animDuCoup(b.coup, vj, s);
-    // la fente est celle de l'image d'avant le contact : la balle, elle, est déjà repartie
-    if (b.service || b.super > 0 || s.saut > 0) e.fente = false;
-  } else if (s.swing <= 0) e.fente = seFend(jeu, s, e.fente);
+    // la manière est celle de l'image d'avant le contact : la balle, elle, est déjà repartie
+    if (b.service || b.super > 0 || s.saut > 0) e.manieres = [];
+  } else if (s.swing <= 0) e.manieres = manieres(jeu, s, e.manieres, vj.versAvant(s));
   e.swing = s.swing;
 }
