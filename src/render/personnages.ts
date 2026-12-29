@@ -15,6 +15,7 @@ export const PERSONNAGES: readonly Personnage[] = [
   { id: 'roro', nom: 'RORO', taille: 1 },
   { id: 'mar-1', nom: 'MAR-1', taille: 0.8 },
   { id: 'lolo', nom: 'LOLO', taille: 1 },
+  { id: 'bubu', nom: 'BUBU', taille: 1 },
 ];
 
 export const personnage = (id: string): Personnage => PERSONNAGES.find((p) => p.id === id) ?? PERSONNAGES[0]!;

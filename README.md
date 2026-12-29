@@ -256,8 +256,7 @@ la piste qu'il montre (`decor.ts`, `decor-murs.ts`).
 
 **Les joueurs.** `render/personnages.ts` liste les personnages et leur siège, `render/planches.ts` charge leurs
 planches ; `render/animation-planche.ts` choisit l'image d'après l'état de la partie (l'image d'impact
-tombe quand la raquette touche la balle). Quand la balle passe à plus de 45 cm du corps, il se fend
-(`render/fente.ts`), si sa planche a ces dessins (`FENTES`, facultatifs). Le nombre d'images de chaque animation se lit dans
+tombe quand la raquette touche la balle). Selon la balle et sa course, un joueur saute, se fend, se baisse ou frappe en courant (`render/manieres.ts`), si sa planche a ces dessins (`VARIANTES`, facultatifs). Le nombre d'images de chaque animation se lit dans
 `anims.json`. Un siège sans planche garde les poses fixes de `public/sprites/`, que
 `render/animation.ts` anime en les enchaînant et en les déformant. Pour ajouter un personnage : déposer
 `public/anims/<id>/planche.png` et `anims.json`, puis l'ajouter à `PERSONNAGES` (nom et taille). Rien de tout

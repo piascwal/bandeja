@@ -24,9 +24,20 @@ export const ANIMATIONS = [
 ] as const;
 export type NomAnim = (typeof ANIMATIONS)[number];
 
-/** Les coups en fente, quand la balle passe loin du corps : facultatifs, sans eux on joue le coup normal. */
-export const FENTES = ['coup-droit-fente', 'revers-fente', 'bandeja-fente', 'smash-fente'] as const;
-export type NomFente = (typeof FENTES)[number];
+/** D'autres dessins des mêmes coups (voir `manieres.ts`) : facultatifs, sans eux on joue le coup normal. */
+export const VARIANTES = [
+  'coup-droit-fente',
+  'revers-fente',
+  'bandeja-fente',
+  'smash-fente',
+  'coup-droit-bas',
+  'revers-bas',
+  'coup-droit-course',
+  'revers-course',
+  'smash-saute',
+  'revers-saute',
+] as const;
+export type NomVariante = (typeof VARIANTES)[number];
 
 /** Une image : son rectangle dans la planche et son point d'appui (milieu des pieds, ligne du sol). */
 export interface ImageAnim {
@@ -49,7 +60,7 @@ export interface Anim {
 export interface FicheAnims {
   /** hauteur (px de la planche) du personnage debout */
   hauteur: number;
-  anims: Record<NomAnim, Anim> & Partial<Record<NomFente, Anim>>;
+  anims: Record<NomAnim, Anim> & Partial<Record<NomVariante, Anim>>;
 }
 
 export interface Planche extends FicheAnims {
@@ -87,7 +98,7 @@ export function lisFiche(o: unknown): FicheAnims | null {
     if (!a) return null;
     anims[nom] = a;
   }
-  for (const nom of FENTES) {
+  for (const nom of VARIANTES) {
     const a = lisAnim(f.anims[nom]);
     if (a) anims[nom] = a;
   }
